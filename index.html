@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#202620" />
+    <title>SHOOTR — Copperfall Quarry</title>
+    <script type="module" crossorigin src="/assets/index-DBMZdeJs.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-D65RVdel.css">
+  </head>
+  <body>
+    <div id="world"></div>
+    <div id="menu">
+      <div class="shade"></div>
+      <header>
+        <div class="brand">
+          <svg width="36" height="35" viewBox="0 0 36 35" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M11 2h22l-5 7H15l-4 5H3zm-9 17h25L16 33H4l5-7h4l2-2H0z"
+            /></svg
+          >SHOOTR
+        </div>
+        <nav>
+          <button id="practice" class="active">Practice</button
+          ><button id="guide">Field guide</button>
+        </nav>
+        <div class="local"><i></i> LOCAL SESSION</div>
+        <button class="icon" id="settings" aria-label="Settings">⚙</button>
+      </header>
+      <div class="landmarks"></div>
+      <main>
+        <div class="eyebrow"><b></b> SURVIVAL PRACTICE</div>
+        <h1>COPPERFALL<br />QUARRY<span>.</span></h1>
+        <p class="desc">
+          One quarry. Thirty opponents. Last one standing wins.
+        </p>
+        <div class="actions">
+          <button id="deploy"><span>▶</span> Enter quarry</button
+          ><button id="controls">Controls <kbd>?</kbd></button>
+        </div>
+      </main>
+      <aside class="map">
+        <div class="maphead">
+          <span>⌖ &nbsp; FIELD MAP</span><small>N ↑</small>
+        </div>
+        <canvas id="chart" width="320" height="144"></canvas>
+        <div class="mapfoot"><i></i> RIDGE OVERLOOK</div>
+      </aside>
+      <footer>
+        <span><i></i> SYSTEM READY</span
+        ><span>1 PLAYER <em>/</em> 30 BOTS</span>
+      </footer>
+    </div>
+    <div id="hud" hidden>
+      <div id="district"></div>
+      <div id="alive"></div>
+      <div id="cross">+</div>
+      <div id="vitals"></div>
+      <div id="ammo"></div>
+      <div id="notice"></div>
+    </div>
+    <dialog>
+      <div class="dialoghead">
+        <small>SHOOTR &nbsp;/&nbsp; PRACTICE</small
+        ><button id="close" aria-label="Close">×</button>
+      </div>
+      <div id="panel"></div>
+    </dialog>
+  </body>
+</html>
