@@ -1,0 +1,36 @@
+# SHOOTR · Copperfall Quarry
+
+Local desktop-browser Survival practice. You and 30 independent bots enter a terraced mountain quarry with one life each. The last survivor wins.
+
+## Play on your PC
+
+Use Node.js 24 and a desktop browser with WebGL 2 and hardware acceleration. From the extracted project folder, install once with `npm ci`. Start the game with:
+
+```sh
+npm run dev
+```
+
+Open the localhost address printed by Vite and choose **Enter quarry**. Click inside the game if your browser asks to capture the mouse. The map, models, fonts, and synthesized sound are local. Internet access is needed for the initial dependency installation.
+
+## Controls
+
+| Action | Control |
+| --- | --- |
+| Look, move | Mouse, WASD |
+| Fire, reload | Hold left mouse, R |
+| Jump | Space |
+| Mount or dismount near the bike | E |
+| Drive, steer, brake | W/S, A/D, Space |
+| Pause | Esc or release mouse capture |
+| Resume, restart, adjust volume or sensitivity | Pause menu |
+
+From the ridge, descend to the crane for the fast crossing. Its bell rings at 25 seconds and the bin hits the striped footprint once at 30 seconds of match time. Jump the broken pump stair for the sheltered route. If you fall, leave the gap sideways at ground level. Take the service road to the repair shed for the motorbike. The HUD reports both survivors’ last-known districts every eight seconds in the final duel.
+
+## Verification
+
+- `npm run build` runs TypeScript checking and generates the production game in `dist/`.
+- `npm test` checks bot-versus-bot elimination, bullet cover, hit damage, ammo and reload, pause, crane timing and impact bounds, the pump jump and missed-jump recovery, bike collisions and dismount, match outcomes, and a full 31-contestant simulation.
+- Tested pointer lock in Chromium. Inspected running-game screenshots from the ridge, crane crossing, pump stair, and furnace floor. The browser check places the camera via the paused player for repeatable viewpoints. To repeat on Linux, run the dev server on port 3000 and run `node test/browser.mjs`. Set `CHROMIUM_PATH` to override the browser executable.
+- On the cloud machine, 300 fixed simulation ticks with 30 active bots took 24.3 ms in Node 24, excluding rendering. Headless Chromium at 1280 × 800 using SwiftShader software rendering recorded 20 frames in 6.21 seconds (3.2 FPS), with all bots alive throughout. Hardware-accelerated desktop frame rate has not been measured.
+
+The 60 Hz simulation, bot decisions, Survival rules, map data and renderer live in separate modules under `src/`.

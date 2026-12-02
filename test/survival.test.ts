@@ -1,0 +1,119 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Game, free } from "../src/sim.ts";
+import { floor, tuning } from "../src/map.ts";
+const idle = { forward: 0, side: 0, jump: false, brake: false };
+function start(n: number) {
+  let g = new Game(n);
+  g.paused = false;
+  return g;
+}
+test("three bots recognize and eliminate independent opponents", () => {
+  let g = start(3);
+  Object.assign(g.p, { x: 44, z: 45, y: 12 });
+  g.actors
+    .slice(1)
+    .forEach((b, i) =>
+      Object.assign(b, { x: i * 2, z: 1, y: 0, hp: 13, wait: 0 }),
+    );
+  for (let i = 0; i < 1800 && g.alive.length === 4; i++) g.tick(idle);
+  assert.ok(g.alive.length < 4);
+  assert.equal(g.kills, 0);
+});
+test("fixed-step drop rings once and only kills inside the footprint", () => {
+  let g = start(3);
+  Object.assign(g.actors[1], { x: 3, z: 0, wait: 100 });
+  Object.assign(g.actors[2], { x: 5.7, z: 0, wait: 100 });
+  g.time = 24.99;
+  g.tick(idle);
+  assert.equal(g.warned, true);
+  g.paused = true;
+  let clock = g.time;
+  g.tick(idle);
+  assert.equal(clock, g.time);
+  g.paused = false;
+  g.time = 29.99;
+  g.tick(idle);
+  assert.equal(g.actors[1].hp, 0);
+  assert.equal(g.actors[2].hp, 100);
+  g.time = 59.99;
+  g.tick(idle);
+  assert.equal(g.events.filter((e) => e.type === "impact").length, 1);
+});
+test("rifle cover, damage, ammo and reload", () => {
+  let g = start(1);
+  Object.assign(g.p, { x: -11, z: 8, y: 0 });
+  Object.assign(g.actors[1], { x: -11, z: 0, y: 0, wait: 100 });
+  g.fire();
+  assert.equal(g.actors[1].hp, 100);
+  g.p.z = 2;
+  g.cool = 0;
+  g.fire();
+  assert.equal(g.actors[1].hp, 62);
+  g.reload();
+  for (let i = 0; i < 100; i++) g.tick(idle);
+  assert.equal(g.ammo, 24);
+});
+test("broken stair jump and lower route recovery", () => {
+  for (let jump of [true, false]) {
+    let g = start(1);
+    Object.assign(g.p, { x: 24, z: 13.3, y: floor(24, 13.3) });
+    for (let i = 0; i < 38; i++)
+      g.tick({ ...idle, forward: 1, jump: jump && i === 0 });
+    if (jump) {
+      assert.ok(g.p.z < 11);
+      assert.ok(g.p.y >= 3);
+    } else {
+      assert.ok(g.p.z > 11);
+      assert.equal(g.p.y, 0);
+      for (let i = 0; i < 110; i++) g.tick({ ...idle, side: 1 });
+      assert.ok(g.p.x > 32);
+    }
+  }
+});
+test("motorbike drives, brakes and dismounts clear of the shed wall", () => {
+  let g = start(1);
+  Object.assign(g.p, { x: -33, z: 11, y: 0 });
+  assert.ok(g.mount());
+  for (let i = 0; i < 120; i++) g.tick({ ...idle, forward: 1 });
+  assert.ok(g.p.z < 11 && g.p.z > 3);
+  assert.ok(free(g.p.x, 0, g.p.z, 0.79));
+  g.tick({ ...idle, brake: true });
+  assert.ok(g.mount());
+  assert.ok(!g.riding && free(g.p.x, g.p.y, g.p.z));
+});
+test("full population simulation including AI and movement", () => {
+  let g = start(30);
+  assert.equal(g.alive.length, 31);
+  let t = performance.now();
+  for (let i = 0; i < 300; i++) g.tick(idle);
+  assert.ok(g.time > 4.9);
+  console.log(
+    "30 starting bots, 300 ticks in " +
+      (performance.now() - t).toFixed(1) +
+      " ms, " +
+      g.alive.length +
+      " contestants at finish",
+  );
+  assert.equal(tuning.dt, 1 / 60);
+});
+
+test("final districts, victory, elimination and fresh match", () => {
+  const g = start(1);
+  g.tick(idle);
+  assert.match(g.reveal, /Ridge overlook/);
+  g.actors[1].hp = 0;
+  g.tick(idle);
+  assert.equal(g.result, "Last one standing");
+  const end = g.time;
+  g.tick(idle);
+  assert.equal(g.time, end);
+  const next = start(30);
+  next.p.hp = 0;
+  next.tick(idle);
+  assert.equal(next.result, "Eliminated");
+  const replay = new Game();
+  assert.equal(replay.alive.length, 31);
+  assert.equal(replay.time, 0);
+  assert.ok(!replay.dropped);
+});
