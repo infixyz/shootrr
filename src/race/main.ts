@@ -93,7 +93,7 @@ document.addEventListener("click", (e) => {
     case "help":
       sheet(
         "Controls",
-        "W / ↑   Accelerate\nS / ↓   Brake\nA D / ← →   Steer\nShift or Space   Boost when charged\nP   Request or cancel a pit stop on the next approach\nEsc   Pause",
+        "W / ↑   Accelerate\nS / ↓   Brake / reverse\nA D / ← →   Steer\nShift or Space   Boost when charged\nP   Request or cancel a pit stop on the next approach\nEsc   Pause",
         [["back", "Back"]],
       );
       break;
@@ -158,7 +158,7 @@ function frame(now: number) {
       });
       acc -= dt;
     }
-    draw(race);
+    draw(race, false, race.done ? 1 : acc / dt, elapsed);
     const c = race.player,
       pos = race.order.indexOf(c) + 1;
     $("place").textContent = pos + " / 20";
@@ -167,7 +167,8 @@ function frame(now: number) {
       Math.max(1, Math.min(race.laps, Math.floor(c.s / length) + 1)) +
       " / " +
       race.laps;
-    $("speed").textContent = String(Math.round(c.v * 3.6));
+    $("speed").textContent =
+      (c.v < -0.05 ? "R " : "") + Math.round(Math.abs(c.v) * 3.6);
     $("timer").textContent = clock(race.time);
     $("energy").textContent =
       c.boostLeft > 0
@@ -195,7 +196,10 @@ function frame(now: number) {
     $("dash").classList.toggle("critical", c.damage > 80);
     if (engine && audio && gain) {
       engine.frequency.setTargetAtTime(
-        45 + (c.v % 14) * 4 + c.v * 0.68 + (c.boostLeft ? 24 : 0),
+        45 +
+          (Math.abs(c.v) % 14) * 4 +
+          Math.abs(c.v) * 0.68 +
+          (c.boostLeft ? 24 : 0),
         audio.currentTime,
         0.07,
       );
@@ -209,6 +213,7 @@ function frame(now: number) {
     map.lineWidth = 3;
     map.stroke(path);
     for (const a of [...race.cars.filter((a) => a !== c), c]) {
+      if (a.disqualified) continue;
       const [x, y] = coords(a.s);
       map.beginPath();
       map.arc(x, y, a === c ? 4 : 2, 0, Math.PI * 2);
@@ -218,13 +223,15 @@ function frame(now: number) {
     if (race.done) {
       void audio?.suspend();
       sheet(
-        "Chequered flag",
-        "Finished P" +
-          pos +
-          " of 20\nRace time " +
-          clock(c.finish) +
-          " · Best lap " +
-          clock(c.best),
+        c.disqualified ? "Disqualified" : "Chequered flag",
+        c.disqualified
+          ? "100% damage · Race ended at " + clock(race.time)
+          : "Finished P" +
+              pos +
+              " of 20\nRace time " +
+              clock(c.finish) +
+              " · Best lap " +
+              clock(c.best),
         [
           ["restart", "Race again"],
           ["exit", "Arcade"],

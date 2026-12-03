@@ -1,4 +1,4 @@
-import { CatmullRomCurve3, Vector3 } from "three";
+import { Curve, Vector3 } from "three";
 // Quarry GP starts on the pit straight, climbs through the esses and doubles
 // back around the hairpin before the sweeping return to the grandstand.
 const controls = [
@@ -29,10 +29,35 @@ const controls = [
   [1, 0, 150],
   [0, 0, 112],
 ];
-const curve = new CatmullRomCurve3(
-  controls.map(([x, y, z]) => new Vector3(x, y, z)),
-  true,
-);
+// A periodic cubic B-spline keeps both tangent and curvature continuous,
+// including the join on the pit straight.
+class Circuit extends Curve<Vector3> {
+  constructor() {
+    super();
+  }
+  getPoint(t: number, target = new Vector3()) {
+    const segment = t * controls.length;
+    const i = Math.floor(segment),
+      u = segment - i;
+    const weights = [
+      (1 - u) ** 3,
+      3 * u ** 3 - 6 * u * u + 4,
+      -3 * u ** 3 + 3 * u * u + 3 * u + 1,
+      u ** 3,
+    ];
+    target.set(0, 0, 0);
+    for (let j = 0; j < 4; j++) {
+      const [x, y, z] =
+        controls[(i + j - 1 + controls.length) % controls.length];
+      const w = weights[j] / 6;
+      target.x += x * w;
+      target.y += y * w;
+      target.z += z * w;
+    }
+    return target;
+  }
+}
+const curve = new Circuit();
 curve.arcLengthDivisions = 3000;
 export const length = curve.getLength(),
   halfWidth = 8.4;

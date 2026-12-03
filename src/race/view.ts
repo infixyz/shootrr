@@ -412,15 +412,24 @@ const exhaust = new T.InstancedMesh(
 );
 exhaust.frustumCulled = false;
 scene.add(exhaust);
-export function draw(r: Race, preview = false) {
+const boom = new T.Vector3(),
+  targetBoom = new T.Vector3();
+const aim = new T.Vector3(),
+  targetAim = new T.Vector3();
+let cameraRace: Race | undefined;
+export function draw(r: Race, preview = false, alpha = 1, elapsed = 0) {
   let flames = 0;
   for (const car of r.cars) {
-    const p = track(car.s, car.lane);
+    const s = T.MathUtils.lerp(car.prevS, car.s, alpha);
+    const lane = T.MathUtils.lerp(car.prevLane, car.lane, alpha);
+    const p = track(s, lane);
     root.position.set(p.x, p.y + 0.03, p.z);
+    if (car.disqualified && car !== r.player) root.position.y -= 100;
     root.rotation.order = "YXZ";
     root.rotation.set(
       -Math.atan(p.slope),
-      Math.atan2(p.tx, p.tz) - car.angle,
+      Math.atan2(p.tx, p.tz) -
+        T.MathUtils.lerp(car.prevAngle, car.angle, alpha),
       0,
       "YXZ",
     );
@@ -460,17 +469,24 @@ export function draw(r: Race, preview = false) {
   exhaust.instanceMatrix.needsUpdate = true;
   shadow.instanceMatrix.needsUpdate = true;
   const c = r.player,
-    p = track(c.s, c.lane),
-    ahead = track(c.s + 12, c.lane * 0.8);
+    s = T.MathUtils.lerp(c.prevS, c.s, alpha),
+    lane = T.MathUtils.lerp(c.prevLane, c.lane, alpha),
+    p = track(s, lane),
+    ahead = track(s + 12, lane * 0.85);
   if (preview) {
     const side = track(c.s + 4.1, c.lane - 4.3);
     camera.position.set(side.x, side.y + 2.1, side.z);
     camera.lookAt(p.x, p.y + 0.6, p.z);
   } else {
-    const rear = track(c.s - 8.2, c.lane * 0.93);
-    camera.position.set(rear.x, rear.y + 3.25, rear.z);
-    camera.lookAt(ahead.x, ahead.y + 1.25, ahead.z);
-    if (c.skid > 0) camera.rotateZ(0.025 * c.skid * Math.sin(r.time * 25));
+    const rear = track(s - 8.2, lane * 0.93);
+    targetBoom.set(rear.x - p.x, rear.y - p.y + 3.25, rear.z - p.z);
+    targetAim.set(ahead.x - p.x, ahead.y - p.y + 1.25, ahead.z - p.z);
+    const follow = cameraRace === r ? 1 - Math.exp(-15 * elapsed) : 1;
+    cameraRace = r;
+    boom.lerp(targetBoom, follow);
+    aim.lerp(targetAim, follow);
+    camera.position.set(p.x + boom.x, p.y + boom.y, p.z + boom.z);
+    camera.lookAt(p.x + aim.x, p.y + aim.y, p.z + aim.z);
   }
   camera.fov = preview ? 46 : 62 + Math.min(8, c.v / 10);
   camera.updateProjectionMatrix();

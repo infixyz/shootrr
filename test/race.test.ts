@@ -115,3 +115,53 @@ test("impact damage scales with closing speed and the selected lap sets the fini
   race.step(coast);
   assert.equal(race.done, true);
 });
+test("corner curvature changes gradually over the entire circuit", () => {
+  for (let s = 0; s < length; s += 0.25)
+    assert.ok(Math.abs(track(s + 1).k - track(s).k) < 0.011);
+});
+test("holding brake stops and reverses, then throttle drives forward again", () => {
+  const race = new Race();
+  race.lights = 0;
+  Object.assign(race.player, { s: 50, v: 12 });
+  for (let i = 0; i < 120; i++) race.step({ ...coast, brake: true });
+  assert.ok(race.player.v < -4 && race.player.s < 50);
+  for (let i = 0; i < 90; i++) race.step({ ...coast, gas: true });
+  assert.ok(race.player.v > 0);
+});
+test("fatal impacts retire players and bots before a requested pit stop", () => {
+  for (const player of [true, false]) {
+    const race = new Race();
+    const car = player ? race.player : race.cars[2];
+    Object.assign(car, {
+      s: 100,
+      lane: 0,
+      damage: 95,
+      v: 50,
+      pitRequested: true,
+    });
+    Object.assign(race.cars[0], { s: 104, lane: 0, v: 15 });
+    race.contact(car, race.cars[0]);
+    race.lights = 0;
+    race.step(coast);
+    assert.equal(car.damage, 100);
+    assert.equal(car.disqualified, true);
+    assert.equal(car.v, 0);
+    assert.equal(car.pitRequested, false);
+    assert.equal(race.order.at(-1), car);
+    assert.equal(race.done, player);
+  }
+});
+test("players and bots incur the same mild acceleration penalty from damage", () => {
+  for (const id of [0, 11]) {
+    const gain = (damage: number) => {
+      const r = new Race();
+      r.lights = 0;
+      const c = r.cars[id];
+      Object.assign(c, { s: 40, v: 5, damage });
+      r.step({ ...coast, gas: true });
+      return c.v - 5;
+    };
+    const ratio = gain(90) / gain(0);
+    assert.ok(ratio > 0.9 && ratio < 0.97);
+  }
+});
