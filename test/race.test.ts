@@ -85,10 +85,10 @@ test("a requested pit visit stops in the marked box, repairs and rejoins", () =>
     assert.equal(car.lane, 13);
     assert.equal(car.s, length - 32);
     assert.equal(car.v, 0);
-    assert.equal(car.serviceLeft, 1 + damage / 10);
+    assert.equal(car.serviceLeft, 0.4 + damage * 0.018);
     race.paused = true;
     race.step(coast);
-    assert.equal(car.serviceLeft, 1 + damage / 10);
+    assert.equal(car.serviceLeft, 0.4 + damage * 0.018);
     race.paused = false;
     for (let i = 0; i < 1500 && car.pitOrigin !== null; i++) race.step(coast);
     assert.equal(car.damage, 0);
@@ -149,7 +149,7 @@ test("fully damaged players and bots stay in the race under a 25% speed cap", ()
     assert.equal(race.done, false);
   }
 });
-test("players and bots incur the same mild acceleration penalty from damage", () => {
+test("players and bots incur the same progressive acceleration penalty from damage", () => {
   for (const id of [0, 11]) {
     const gain = (damage: number) => {
       const r = new Race();
@@ -159,8 +159,10 @@ test("players and bots incur the same mild acceleration penalty from damage", ()
       r.step({ ...coast, gas: true });
       return c.v - 5;
     };
-    const ratio = gain(90) / gain(0);
-    assert.ok(ratio > 0.9 && ratio < 0.97);
+    const healthy = gain(0);
+    assert.ok(gain(25) > healthy * 0.9);
+    assert.ok(gain(50) < healthy * 0.86 && gain(50) > healthy * 0.8);
+    assert.ok(gain(90) < healthy * 0.45 && gain(90) > healthy * 0.35);
   }
 });
 test("a bot approaching a slow player brakes and passes on the clear side", () => {

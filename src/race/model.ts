@@ -55,7 +55,7 @@ function cornerDrift(k: number, load: number, grip: number) {
 function damageFromImpact(car: Car, closingSpeed: number) {
   car.damage = Math.min(
     100,
-    car.damage + Math.max(0, closingSpeed - 1.5) ** 1.4 * 0.39,
+    car.damage + Math.max(0, closingSpeed - 1.5) ** 1.4 * 0.45,
   );
 }
 const normalTopSpeed = 65;
@@ -218,9 +218,8 @@ export class Race {
       if (c !== this.player && c.damage >= 48) c.pitRequested = true;
       if (c.pitOrigin !== null && c.serviceLeft > 0) {
         const used = Math.min(dt, c.serviceLeft);
+        c.damage *= 1 - used / c.serviceLeft;
         c.serviceLeft -= used;
-        c.damage = Math.max(0, c.damage - used * 10);
-        if (!c.serviceLeft) c.damage = 0;
         continue;
       }
       const cmd = c === this.player ? input : this.ai(c),
@@ -246,14 +245,15 @@ export class Race {
       const power = cmd.brake ? 0 : boosting ? 1.5 : Number(cmd.gas);
       const grip = cornerGrip(load, power);
       const traction = 1 / (1 + 0.23 * load * load);
-      const condition = limp ? 0.25 : 1 - c.damage * 0.0007;
+      const damageFraction = c.damage / 100;
+      const condition = 1 - 0.15 * damageFraction - 0.6 * damageFraction ** 3;
       const speedLimit = (boosting ? 81 : normalTopSpeed) * condition;
       if (c.pitOrigin === null) {
         const reverse = c === this.player && cmd.brake && !cmd.gas && c.v <= 0;
         const drive = reverse
           ? -6 * condition
-          : ((cmd.gas ? 17 * condition : 0) +
-              (boosting && !cmd.brake ? 15 : 0)) *
+          : ((cmd.gas ? 17 : 0) + (boosting && !cmd.brake ? 15 : 0)) *
+              condition *
               traction -
             (cmd.brake && c.v > 0 ? 33 : 0);
         const grade = drive !== 0 || c.v !== 0 ? 4 * p.slope : 0;
@@ -271,13 +271,13 @@ export class Race {
       if (c.pitOrigin !== null) {
         // Assisted transit through the marked lane, with a stop in the service box.
 
-        c.v += clamp(Math.min(pit.speed, speedLimit) - c.v, -38 * dt, 14 * dt);
+        c.v += clamp(Math.min(pit.speed, speedLimit) - c.v, -38 * dt, 42 * dt);
         c.s += c.v * dt;
         if (!c.serviced && c.s >= c.pitOrigin + pit.box) {
           c.s = c.pitOrigin + pit.box;
           c.v = 0;
           c.serviced = true;
-          c.serviceLeft = 1 + c.damage / 10;
+          c.serviceLeft = pit.setupTime + c.damage * pit.secondsPerDamage;
         }
         const nextLane = pitLane(c.s - c.pitOrigin, c.entryLane);
         c.angle = Math.atan2(nextLane - c.lane, Math.max(0.01, c.s - last));

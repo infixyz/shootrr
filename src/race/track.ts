@@ -104,7 +104,9 @@ export const pit = {
   merge: 28,
   exit: 58,
   lane: 13,
-  speed: 18,
+  speed: 43,
+  setupTime: 0.4,
+  secondsPerDamage: 0.018,
 };
 export function pitLane(s: number, entryLane: number) {
   const blend = (t: number) => {
