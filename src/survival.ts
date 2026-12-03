@@ -1,11 +1,11 @@
-import { district, footprint as f, tuning as T } from "./map.ts";
+import { gate, district, footprint as f, tuning as T } from "./map.ts";
 import type { Game } from "./sim.ts";
 export function resolveSurvival(game: Game) {
-  if (!game.warned && game.time >= T.drop - 5) {
+  if (!gate && !game.warned && game.time >= T.drop - 5) {
     game.warned = true;
     game.noise("bell", f.x, f.z);
   }
-  if (!game.dropped && game.time >= T.drop) {
+  if (!gate && !game.dropped && game.time >= T.drop) {
     game.dropped = true;
     game.noise("impact", f.x, f.z);
     for (const a of game.alive)

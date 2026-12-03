@@ -34,3 +34,9 @@ From the ridge, descend to the crane for the fast crossing. Its bell rings at 25
 - On the cloud machine, 300 fixed simulation ticks with 30 active bots took 24.3 ms in Node 24, excluding rendering. Headless Chromium at 1280 × 800 using SwiftShader software rendering recorded 20 frames in 6.21 seconds (3.2 FPS), with all bots alive throughout. Hardware-accelerated desktop frame rate has not been measured.
 
 The 60 Hz simulation, bot decisions, Survival rules, map data and renderer live in separate modules under `src/`.
+
+## Map selection and combat
+
+Choose **Copperfall Quarry** or **Saffron Gate** in the map picker before entering a match. Saffron Gate has roughly three times the quarry’s playable footprint. Its bazaar, baths, freight sheds, square, customs canopy and raised aqueduct are connected by open streets and sheltered side passages. The teal ammo chest near Lantern Square gives two magazines once per round. Opening it rings a bell that nearby idle bots investigate.
+
+The upper-right HUD shows health, eliminations, magazine rounds and reserve rounds. Press **R** to transfer reserve rounds into the magazine. Head and helmet hits kill at full health. Torso hits deal 38 damage, arms 24 and legs 20. Low cover leaves exposed parts vulnerable. A jump clears taller ledges within reach, and crate tops support both players and bots.

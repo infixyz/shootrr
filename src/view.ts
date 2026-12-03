@@ -1,5 +1,5 @@
 import * as H from "three";
-import { boxes, rand, tuning, floor } from "./map.ts";
+import { gate, boxes, rand, tuning, floor } from "./map.ts";
 import type { Game } from "./sim.ts";
 export const renderer = new H.WebGLRenderer({
   antialias: true,
@@ -127,21 +127,23 @@ function sign(
   draw(label);
   return draw;
 }
-sign("FURNACE 01", 8, 1.6, -17, 6.4, -8.95, "#332f29", "#f7d8a2");
-sign("PUMP 02", 6, 1.2, 24.5, 7.4, 1.02, "#314e55", "#ece8d1");
-sign("REPAIR", 5, 1.2, -34, 5.3, 13.52, "#404940", "#e8d5ab");
-const timer = sign("00:30", 5.6, 2, 3, 12.9, 3.47, "#302e24", "#ffc654");
+if (!gate) sign("FURNACE 01", 8, 1.6, -17, 6.4, -8.95, "#332f29", "#f7d8a2");
+if (!gate) sign("PUMP 02", 6, 1.2, 24.5, 7.4, 1.02, "#314e55", "#ece8d1");
+if (!gate) sign("REPAIR", 5, 1.2, -34, 5.3, 13.52, "#404940", "#e8d5ab");
+const timer = gate
+  ? () => {}
+  : sign("00:30", 5.6, 2, 3, 12.9, 3.47, "#302e24", "#ffc654");
 let prev = "";
 const bin = new H.Group();
-scene.add(bin);
+if (!gate) scene.add(bin);
 part(bin, 0, 0, 0, 4.6, 2.1, 4.5, "#655c48");
 part(bin, 0, 0.8, 0, 4.9, 0.5, 4.8, "#b28a45");
 for (let x of [-1.8, 0, 1.8]) part(bin, x, 0, 2.29, 0.19, 2, 0.15, "#393e37");
-const cables = [-1.7, 1.7].map((x) =>
+const cables = (gate ? [] : [-1.7, 1.7]).map((x) =>
   part(scene, 3 + x, 9, 0, 0.09, 5, 0.09, "#3e413b"),
 );
 const bike = new H.Group();
-scene.add(bike);
+if (!gate) scene.add(bike);
 for (let z of [-0.87, 0.87]) {
   const wheel = new H.Mesh(
     new H.CylinderGeometry(0.49, 0.49, 0.24, 10),
@@ -154,11 +156,16 @@ for (let z of [-0.87, 0.87]) {
 part(bike, 0, 0.85, 0, 0.55, 0.42, 1.6, "#9e5235");
 part(bike, 0, 1.14, 0.25, 0.56, 0.17, 0.8, "#373b37");
 part(bike, 0, 1.4, -0.8, 0.97, 0.1, 0.12, "#383b38");
-const actors = new H.InstancedMesh(cube, mat, 30 * 6);
+const actors = new H.InstancedMesh(cube, mat, 30 * 11);
 scene.add(actors);
 const limbs = [
+  [-0.35, 1.17, -0.08, 0.16, 0.37, 0.24, "#61705f"],
+  [0.35, 1.17, -0.08, 0.16, 0.37, 0.24, "#61705f"],
   [0, 1.04, 0, 0.6, 0.67, 0.35, "#48564b"],
   [0, 1.61, 0, 0.41, 0.44, 0.39, "#a47b59"],
+  [-0.1, 1.65, -0.203, 0.075, 0.067, 0.025, "#241c17"],
+  [0.1, 1.65, -0.203, 0.075, 0.067, 0.025, "#241c17"],
+  [0, 1.5, -0.203, 0.13, 0.035, 0.025, "#492b23"],
   [0, 1.84, 0, 0.48, 0.16, 0.44, "#454d46"],
   [-0.17, 0.37, 0, 0.23, 0.75, 0.3, "#303d39"],
   [0.17, 0.37, 0, 0.23, 0.75, 0.3, "#303d39"],
@@ -173,7 +180,7 @@ part(gun, 0, 0.02, -0.56, 0.055, 0.06, 0.24, "#303733");
 part(gun, 0, 0.12, -0.19, 0.07, 0.07, 0.08, "#323a36");
 part(gun, 0, -0.1, 0.2, 0.18, 0.14, 0.28, "#7a7054");
 const flash = part(gun, 0, 0.02, -0.72, 0.1, 0.09, 0.15, "#ffda79", true);
-for (let i = 0; i < 26; i++) {
+for (let i = 0; i < (gate ? 0 : 26); i++) {
   let x = rand() * 36 - 18,
     z = 36 + rand() * 10;
   if (Math.abs(x) < 3) continue;
@@ -190,8 +197,24 @@ for (let i = 0; i < 26; i++) {
 }
 const lamp = new H.PointLight("#ff7d2c", 85, 14, 1.6);
 lamp.position.set(-17, 3, -21);
-scene.add(lamp);
+if (!gate) scene.add(lamp);
+else {
+  sign("SILK BAZAAR", 7, 1.3, -52, 3.9, 9.55, "#345c57", "#ffe6b7");
+  sign("EXCHANGE", 8, 1.4, 52, 6.3, 63.06, "#485553", "#ffdfae");
+}
+const droplets = new H.InstancedMesh(
+  cube,
+  new H.MeshBasicMaterial({ color: "#a23832" }),
+  256,
+);
+droplets.frustumCulled = false;
+scene.add(droplets);
 export function overview() {
+  if (gate) {
+    camera.position.set(39, 31, 64);
+    camera.lookAt(-8, 6, -8);
+    return;
+  }
   camera.position.set(16, 23, 44);
   camera.lookAt(-2, 6, -7);
 }
@@ -241,6 +264,24 @@ export function render(g: Game, menu: boolean) {
   actors.frustumCulled = false;
   actors.instanceMatrix.needsUpdate = true;
   if (actors.instanceColor) actors.instanceColor.needsUpdate = true;
+  let drops = 0;
+  if (!menu)
+    for (const splash of g.splashes) {
+      const age = g.time - splash.time;
+      for (let j = 0; j < 5 && drops < 256; j++) {
+        let angle = j * 2.4 + splash.x;
+        dummy.position.set(
+          splash.x + Math.cos(angle) * age * 1.9,
+          splash.y + age * (1 + j * 0.35) - age * age * 8,
+          splash.z + Math.sin(angle) * age * 1.9,
+        );
+        dummy.scale.setScalar(0.075 * (1 - age / 0.24));
+        dummy.updateMatrix();
+        droplets.setMatrixAt(drops++, dummy.matrix);
+      }
+    }
+  droplets.count = drops;
+  droplets.instanceMatrix.needsUpdate = true;
   const fall = Math.max(0, Math.min(1, (g.time - 29.3) / 0.7));
   let by = 7.6 - 6.5 * fall * fall;
   bin.position.set(3, by, 0);

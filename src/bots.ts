@@ -1,45 +1,88 @@
-import { floor, tuning as T } from "./map.ts";
-import { clear, move, type Actor, type Game } from "./sim.ts";
-export const nodes = [
-  [-17, -16],
-  [-17, -5],
-  [3, -7],
-  [3, 7],
-  [22, 7],
-  [24, 15],
-  [33, 18],
-  [39, -30],
-  [12, -32],
-  [-17, -33],
-  [-38, -29],
-  [-38, 0],
-  [-36, 17],
-  [-16, 18],
-  [1, 18],
-  [0, 39],
-  [23, -8],
-  [33, -12],
-];
-const links = [
-  [1],
-  [0, 2, 13],
-  [1, 3, 8, 16],
-  [2, 4, 14],
-  [3, 5, 16],
-  [4, 6, 14],
-  [5, 7, 15, 17],
-  [6, 8, 17],
-  [2, 7, 9],
-  [8, 10],
-  [9, 11],
-  [10, 12],
-  [11, 13],
-  [1, 12, 14, 15],
-  [3, 5, 13, 15],
-  [6, 13, 14],
-  [2, 4, 17],
-  [6, 7, 16],
-];
+import { gateNodes, gateLinks, cityRoute } from "./gate.ts";
+import { gate, floor, tuning as T } from "./map.ts";
+import { clear, move, support, type Actor, type Game } from "./sim.ts";
+export const nodes = gate
+  ? gateNodes
+  : [
+      [-17, -16],
+      [-17, -5],
+      [3, -7],
+      [3, 7],
+      [22, 7],
+      [24, 15],
+      [33, 18],
+      [39, -30],
+      [12, -32],
+      [-17, -33],
+      [-38, -29],
+      [-38, 0],
+      [-36, 17],
+      [-16, 18],
+      [1, 18],
+      [0, 39],
+      [23, -8],
+      [33, -12],
+    ];
+const links = gate
+  ? gateLinks
+  : [
+      [1],
+      [0, 2, 13],
+      [1, 3, 8, 16],
+      [2, 4, 14],
+      [3, 5, 16],
+      [4, 6, 14],
+      [5, 7, 15, 17],
+      [6, 8, 17],
+      [2, 7, 9],
+      [8, 10],
+      [9, 11],
+      [10, 12],
+      [11, 13],
+      [1, 12, 14, 15],
+      [3, 5, 13, 15],
+      [6, 13, 14],
+      [2, 4, 17],
+      [6, 7, 16],
+    ];
+export function nearestNode(x: number, z: number) {
+  return nodes.reduce(
+    (best, n, i) =>
+      Math.hypot(n[0] - x, n[1] - z) <
+      Math.hypot(nodes[best][0] - x, nodes[best][1] - z)
+        ? i
+        : best,
+    0,
+  );
+}
+export function investigate(a: Actor, x: number, z: number) {
+  const goal = nearestNode(x, z);
+  if (gate) {
+    a.goal = nearestNode(a.x, a.z);
+    a.route = cityRoute(a.goal, goal);
+  } else a.goal = goal;
+}
+function visiblePoint(a: Actor, b: Actor) {
+  const c = Math.cos(b.yaw),
+    s = Math.sin(b.yaw);
+  for (const [offset, h] of [
+    [0, 1.08],
+    [-0.25, 1.1],
+    [0.25, 1.1],
+    [-0.17, 0.38],
+    [0.17, 0.38],
+    [0, 1.66],
+  ]) {
+    const x = b.x + offset * c,
+      z = b.z - offset * s;
+    const dx = x - a.x,
+      dy = b.y + h - a.y - 1.65,
+      dz = z - a.z,
+      d = Math.hypot(dx, dy, dz);
+    if (d > 0.01 && clear(a.x, a.y + 1.65, a.z, dx / d, dy / d, dz / d, d) >= d)
+      return { x, z, h };
+  }
+}
 export function updateBot(this: Game, a: Actor) {
   let dt = T.dt;
   a.wait -= dt;
@@ -53,7 +96,8 @@ export function updateBot(this: Game, a: Actor) {
         y = b.y - a.y,
         d = Math.hypot(x, y, z);
       if (d >= best || d < 0.01) continue;
-      if (clear(a.x, a.y + 1.3, a.z, x / d, y / d, z / d, d) >= d) {
+      // With a clear torso or a visible extremity, acquire the opponent.
+      if (visiblePoint(a, b)) {
         best = d;
         found = b;
       }
@@ -61,7 +105,15 @@ export function updateBot(this: Game, a: Actor) {
     if (found) {
       a.yaw = Math.atan2(a.x - found.x, a.z - found.z);
       if (a.target === found.id && Math.random() < 0.57) {
-        found.hp -= 13;
+        const point = visiblePoint(a, found);
+        if (point)
+          this.damage(
+            found,
+            point.h > 1.4 ? 100 : point.h < 0.7 ? 20 : 26,
+            point.x,
+            found.y + point.h,
+            point.z,
+          );
         this.noise("shot", a.x, a.z);
       }
       a.target = found.id;
@@ -73,9 +125,22 @@ export function updateBot(this: Game, a: Actor) {
     dz = n[1] - a.z,
     d = Math.hypot(dx, dz);
   if (d < 1 || a.stuck > 1) {
+    if (gate && this.reveal && !a.route.length) {
+      const other = this.actors.find((b) => b !== a && b.hp > 0);
+      if (other) investigate(a, other.x, other.z);
+    }
+    if (gate && a.route.length && a.stuck <= 1) {
+      a.goal = a.route.shift()!;
+      return;
+    }
+    a.route = [];
     let options = links[a.goal];
+    if (!options.length) {
+      a.goal = nodes.findIndex((_, i) => links[i].length > 0);
+      return;
+    }
     a.goal = options[Math.floor(Math.random() * options.length)];
-    if (this.reveal) {
+    if (!gate && this.reveal) {
       let other = this.actors.find((b) => b !== a && b.hp > 0);
       if (other) {
         a.goal = options.reduce(
@@ -95,6 +160,7 @@ export function updateBot(this: Game, a: Actor) {
   let x = a.x,
     z = a.z;
   if (
+    !gate &&
     a.x > 17 &&
     a.x < 32 &&
     a.z > 10 &&
@@ -102,6 +168,12 @@ export function updateBot(this: Game, a: Actor) {
     a.y <= floor(a.x, a.z) + 0.02
   )
     a.vy = T.jump;
+  const enemy = this.actors[a.target];
+  if (enemy && enemy.hp > 0 && Math.hypot(a.x - enemy.x, a.z - enemy.z) < 22) {
+    const dodge = Math.sin(this.time * 2.2 + a.id) * 2.1;
+    move(a, Math.cos(a.yaw) * dodge * dt, -Math.sin(a.yaw) * dodge * dt);
+  }
+  if (a.stuck > 0.3 && a.y <= support(a.x, a.z, a.y) + 0.01) a.vy = T.jump;
   move(a, (dx / d) * dt * 2.9, (dz / d) * dt * 2.9);
   if (Math.hypot(x - a.x, z - a.z) < 0.015) a.stuck += dt;
   if (a.target < 0) a.yaw = Math.atan2(-dx, -dz);

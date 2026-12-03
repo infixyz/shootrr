@@ -47,6 +47,7 @@ test("rifle cover, damage, ammo and reload", () => {
   g.fire();
   assert.equal(g.actors[1].hp, 100);
   g.p.z = 2;
+  g.pitch = Math.atan2(-0.6, 2);
   g.cool = 0;
   g.fire();
   assert.equal(g.actors[1].hp, 62);

@@ -2,7 +2,7 @@
 import "./style.css";
 import { Vector3 } from "three";
 import { Game } from "./sim.ts";
-import { district, tuning } from "./map.ts";
+import { gate, solids, district, tuning } from "./map.ts";
 import { camera, render } from "./view.ts";
 const $ = <E extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as E;
@@ -15,11 +15,33 @@ let g = new Game(),
 const dialog = document.querySelector("dialog")!,
   keys = new Set<string>();
 let sheet = "";
-const marks = [
-  ["01", "FURNACE HALL", -17, 12, -15],
-  ["02", "GANTRY CRANE", 4, 17, 0],
-  ["03", "PUMP STATION", 26, 9, -5],
-] as const;
+const picker = $<HTMLSelectElement>("selection");
+picker.value = gate ? "gate" : "quarry";
+picker.onchange = () => {
+  const url = new URL(location.href);
+  url.searchParams.set("map", picker.value);
+  location.assign(url);
+};
+if (gate) {
+  document.title = "SHOOTR — Saffron Gate";
+  document.querySelector("h1")!.innerHTML = "SAFFRON<br>GATE<span>.</span>";
+  document.querySelector(".desc")!.textContent =
+    "From the silk bazaar to the aqueduct. Thirty rivals, one survivor.";
+  $("deploy").innerHTML = "<span>▶</span> Enter city";
+  document.querySelector(".mapfoot")!.innerHTML = "<i></i> SOUTH GATE";
+}
+const marks: ReadonlyArray<readonly [string, string, number, number, number]> =
+  gate
+    ? [
+        ["01", "SILK BAZAAR", -52, 6, 0],
+        ["02", "LANTERN SQUARE", 0, 29, 0],
+        ["03", "AQUEDUCT WALK", 44, 20, -76],
+      ]
+    : ([
+        ["01", "FURNACE HALL", -17, 12, -15],
+        ["02", "GANTRY CRANE", 4, 17, 0],
+        ["03", "PUMP STATION", 26, 9, -5],
+      ] as const);
 for (const [i, name] of marks) {
   let e = document.createElement("div");
   e.className = "tag";
@@ -30,6 +52,18 @@ function map() {
   const c = $<HTMLCanvasElement>("chart").getContext("2d")!;
   c.fillStyle = "#29322b";
   c.fillRect(0, 0, 320, 144);
+  if (gate) {
+    for (const b of solids) {
+      c.fillStyle = b.c;
+      c.fillRect(
+        160 + (b.x - b.w / 2) * 1.78,
+        72 + (b.z - b.d / 2) * 0.8,
+        b.w * 1.78,
+        Math.max(1, b.d * 0.8),
+      );
+    }
+    return;
+  }
   c.strokeStyle = "#444c3e";
   for (let i = -90; i < 250; i += 7) {
     c.beginPath();
@@ -205,7 +239,9 @@ document.addEventListener("click", (e) => {
     case "guide":
       show(
         "Field guide",
-        "<p><b>Crane yard</b> · The fastest crossing. The ore bin drops once, at 00:30. Leave the stripes when the bell rings.</p><p><b>Pump station</b> · Jump the broken stair or exit the lower channel along its side.</p><p><b>Service road</b> · Find the motorbike beside the repair shed. The rim road loops around the hall.</p>",
+        gate
+          ? "<p>Follow the palms from South Gate to Lantern Square. The western arcade leads into the covered silk bazaar. East passages reach the freight exchange and baths. Cross the northern steps for a raised route beneath the aqueduct.</p>"
+          : "<p><b>Crane yard</b> · The fastest crossing. The ore bin drops once, at 00:30. Leave the stripes when the bell rings.</p><p><b>Pump station</b> · Jump the broken stair or exit the lower channel along its side.</p><p><b>Service road</b> · Find the motorbike beside the repair shed. The rim road loops around the hall.</p>",
         "guide",
       );
       break;
@@ -266,7 +302,7 @@ document.addEventListener("keydown", (e) => {
   if (g.paused) return;
   keys.add(e.code);
   if (e.code === "KeyR") g.reload();
-  if (e.code === "KeyE" && !e.repeat) g.mount();
+  if (e.code === "KeyE" && !e.repeat && !g.useCache()) g.mount();
   if (e.code === "Space") e.preventDefault();
 });
 document.addEventListener("keyup", (e) => keys.delete(e.code));
@@ -307,17 +343,29 @@ function frame(now: number) {
   if (!menu) {
     $("district").textContent = district(g.p.x, g.p.z).toUpperCase();
     $("alive").textContent = g.alive.length + " / 31 ALIVE";
-    $("ammo").textContent = g.loading ? "RELOADING" : g.ammo + " / 24";
-    $("vitals").textContent = "HP " + Math.max(0, g.p.hp);
+    $("ammo").textContent = g.ammo + " / " + g.reserve;
+    $("vitals").textContent = "" + Math.max(0, g.p.hp);
+    $("kills").textContent = String(g.kills);
+    $("reloadState").textContent = g.loading
+      ? "RELOADING · " + g.loading.toFixed(1) + "s"
+      : !g.ammo
+        ? g.reserve
+          ? "R · RELOAD"
+          : "OUT OF AMMO"
+        : "";
     $("cross").textContent = g.hit > 0 ? "×" : "+";
-    $("notice").textContent = g.riding
-      ? "E · Dismount"
-      : Math.hypot(g.p.x - g.bike.x, g.p.z - g.bike.z) < 3
-        ? "E · Ride motorbike"
-        : g.warned && !g.dropped
-          ? "ORE DROP · CLEAR THE STRIPES"
-          : g.reveal;
-    if (!g.paused && g.time > ambient) {
+    $("hud").classList.toggle("hurt", g.time < g.hurtUntil);
+    $("notice").textContent =
+      gate && !g.cacheUsed && Math.hypot(g.p.x + 8, g.p.z - 9) < 3
+        ? "E · Open ammo cache (rings bell)"
+        : g.riding
+          ? "E · Dismount"
+          : !gate && Math.hypot(g.p.x - g.bike.x, g.p.z - g.bike.z) < 3
+            ? "E · Ride motorbike"
+            : g.warned && !g.dropped
+              ? "ORE DROP · CLEAR THE STRIPES"
+              : g.reveal;
+    if (!gate && !g.paused && g.time > ambient) {
       ambient = g.time + 0.7;
       for (let [x, z, f] of [
         [-17, -18, 55],

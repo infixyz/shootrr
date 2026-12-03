@@ -370,3 +370,55 @@ input {
     bottom: 13%;
   }
 }
+.map-select {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 11px var(--mono);
+  color: #fff1d9;
+  margin-bottom: 14px;
+}
+.map-select select {
+  font: inherit;
+  padding: 6px 10px;
+  color: #f7e7c9;
+  background: #273027;
+  border: 1px solid #a9a98a;
+  border-radius: 3px;
+  cursor: pointer;
+}
+#combat {
+  position: absolute;
+  right: 24px;
+  top: 66px;
+  display: grid;
+  grid-template-columns: auto auto auto;
+  gap: 5px 19px;
+  padding: 12px 15px;
+  background: #19231eeb;
+  border-top: 2px solid var(--gold);
+  border-radius: 2px;
+}
+#combat small,
+#combat strong {
+  display: block;
+}
+#combat small {
+  font: 9px var(--mono);
+  color: #c5cdbb;
+}
+#combat strong {
+  font: 700 25px var(--display);
+  margin-top: 2px;
+}
+#reloadState {
+  grid-column: 1/-1;
+  color: var(--gold);
+  font-size: 10px;
+}
+#reloadState:empty {
+  display: none;
+}
+#hud.hurt {
+  box-shadow: inset 0 0 42px #932f3888;
+}

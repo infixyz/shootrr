@@ -1,5 +1,6 @@
 import { resolveSurvival } from "./survival.ts";
-import { floor, solids, tuning as T, footprint as f, district } from "./map.ts";
+import { actorHit } from "./hit.ts";
+import { gate, floor, solids, tuning as T } from "./map.ts";
 export type Actor = {
   id: number;
   x: number;
@@ -12,6 +13,7 @@ export type Actor = {
   goal: number;
   target: number;
   stuck: number;
+  route: number[];
 };
 export type Input = {
   forward: number;
@@ -19,7 +21,7 @@ export type Input = {
   jump: boolean;
   brake: boolean;
 };
-import { nodes, updateBot } from "./bots.ts";
+import { investigate, nodes, updateBot } from "./bots.ts";
 export function clear(
   x: number,
   y: number,
@@ -53,7 +55,7 @@ export function clear(
     if (e >= a) near = a;
   } // Sample stepped ground only where the ray enters an elevated district.
   if (
-    (z > 22 || z + dz * near > 22 || Math.max(x, x + dx * near) > 17) &&
+    (gate || z > 22 || z + dz * near > 22 || Math.max(x, x + dx * near) > 17) &&
     near > 0
   ) {
     for (let t = 0.35; t < near; t += 0.45)
@@ -64,29 +66,67 @@ export function clear(
   }
   return near;
 }
+const height = 1.92,
+  stepHeight = height * 0.4;
+const cells = new Map<string, typeof solids>();
+for (const b of solids) {
+  for (
+    let x = Math.floor((b.x - b.w / 2 - 1) / 8);
+    x <= Math.floor((b.x + b.w / 2 + 1) / 8);
+    x++
+  )
+    for (
+      let z = Math.floor((b.z - b.d / 2 - 1) / 8);
+      z <= Math.floor((b.z + b.d / 2 + 1) / 8);
+      z++
+    ) {
+      const k = x + "," + z;
+      let list = cells.get(k);
+      if (!list) {
+        list = [];
+        cells.set(k, list);
+      }
+      list.push(b);
+    }
+}
+function nearby(x: number, z: number) {
+  return cells.get(Math.floor(x / 8) + "," + Math.floor(z / 8)) ?? [];
+}
+function overlaps(x: number, z: number, b: (typeof solids)[number], r: number) {
+  return Math.abs(x - b.x) < r + b.w / 2 && Math.abs(z - b.z) < r + b.d / 2;
+}
+export function support(x: number, z: number, ceiling: number, r = 0.4) {
+  let y = floor(x, z);
+  for (const b of nearby(x, z)) {
+    let top = b.y + b.h / 2;
+    if (top > y && top <= ceiling + 0.001 && overlaps(x, z, b, r)) y = top;
+  }
+  return y;
+}
 export function free(x: number, y: number, z: number, r = 0.42) {
   return (
     Math.abs(x) < T.limit - r &&
     Math.abs(z) < T.limit - r &&
-    !solids.some(
+    !nearby(x, z).some(
       (b) =>
-        Math.abs(x - b.x) < r + b.w / 2 &&
-        Math.abs(z - b.z) < r + b.d / 2 &&
-        y < b.y + b.h / 2 - 0.02 &&
-        y + 1.75 > b.y - b.h / 2,
+        overlaps(x, z, b, r) &&
+        y < b.y + b.h / 2 - 0.001 &&
+        y + height > b.y - b.h / 2 + 0.001,
     )
   );
 }
 export function move(a: Actor, dx: number, dz: number, r = 0.4) {
-  for (const [x, z] of [
-    [a.x + dx, a.z],
-    [NaN, a.z + dz],
-  ]) {
-    let nx = Number.isNaN(x) ? a.x : x;
-    if (floor(nx, z) <= a.y + 0.42 && free(nx, a.y, z, r)) {
-      a.x = nx;
+  const grounded =
+    Math.abs(a.y - support(a.x, a.z, a.y, r)) < 0.015 && a.vy <= 0;
+  for (const axis of ["x", "z"] as const) {
+    const x = a.x + (axis === "x" ? dx : 0),
+      z = a.z + (axis === "z" ? dz : 0);
+    const maxY = a.y + (grounded ? stepHeight : 0);
+    const nextY = Math.max(a.y, support(x, z, maxY, r));
+    if (nextY <= maxY + 0.001 && free(x, nextY, z, r)) {
+      a.x = x;
       a.z = z;
-      a.y = Math.max(a.y, floor(nx, z));
+      a.y = nextY;
     }
   }
 }
@@ -98,28 +138,55 @@ export class Game {
   warned = false;
   result = "";
   ammo = T.clip;
+  reserve = T.clip * 6;
   loading = 0;
   cool = 0;
   kills = 0;
   hit = 0;
   pitch = 0;
+  cacheUsed = false;
+  hurtUntil = 0;
+  splashes: { x: number; y: number; z: number; time: number }[] = [];
+  damage(a: Actor, amount: number, x: number, y: number, z: number) {
+    a.hp = Math.max(0, a.hp - amount);
+    this.splashes.push({ x, y, z, time: this.time });
+    if (a === this.p) this.hurtUntil = this.time + 0.2;
+  }
+  useCache() {
+    if (
+      !gate ||
+      this.paused ||
+      this.result ||
+      this.cacheUsed ||
+      Math.hypot(this.p.x + 8, this.p.z - 9) > 3
+    )
+      return false;
+    this.cacheUsed = true;
+    this.reserve += T.clip * 2;
+    this.noise("bell", -8, 9);
+    return true;
+  }
   bike = { x: -33, z: 11, yaw: 0, speed: 0 };
   riding = false;
   events: { type: string; x: number; z: number }[] = [];
   reveal = "";
   nextReveal = 0;
   constructor(count = 30) {
+    const spawnZ = gate ? 76 : 40;
     for (let i = 0; i <= count; i++) {
-      let n = nodes[(i * 7) % nodes.length],
+      let n =
+          nodes[
+            (gate ? Math.floor((i * nodes.length) / 31) : i * 7) % nodes.length
+          ],
         x = i ? n[0] + Math.random() * 3 - 1.5 : 0,
-        z = i ? n[1] + Math.random() * 3 - 1.5 : 40;
+        z = i ? n[1] + Math.random() * 3 - 1.5 : spawnZ;
       if (i) {
         for (let attempt = 0; attempt < 100; attempt++) {
           x = n[0] + Math.random() * 9 - 4.5;
           z = n[1] + Math.random() * 9 - 4.5;
           if (
             free(x, floor(x, z), z) &&
-            Math.hypot(x, z - 40) > 9 &&
+            Math.hypot(x, z - spawnZ) > 9 &&
             this.actors.every((a) => Math.hypot(a.x - x, a.z - z) > 2)
           )
             break;
@@ -135,9 +202,11 @@ export class Game {
         hp: 100,
         yaw: 0,
         wait: 0.8 + Math.random() * 2,
-        goal: (i * 7) % nodes.length,
+        goal:
+          (gate ? Math.floor((i * nodes.length) / 31) : i * 7) % nodes.length,
         target: -1,
         stuck: 0,
+        route: [],
       });
     }
   }
@@ -151,18 +220,11 @@ export class Game {
     this.events.push({ type, x, z });
     for (const a of this.actors.slice(1))
       if (a.hp > 0 && Math.hypot(a.x - x, a.z - z) < 23 && a.target < 0) {
-        a.goal = nodes.reduce(
-          (best, n, i) =>
-            Math.hypot(n[0] - x, n[1] - z) <
-            Math.hypot(nodes[best][0] - x, nodes[best][1] - z)
-              ? i
-              : best,
-          0,
-        );
+        investigate(a, x, z);
       }
   }
   mount() {
-    if (this.paused || this.result) return false;
+    if (gate || this.paused || this.result) return false;
     if (this.riding) {
       for (let i = 0; i < 12; i++) {
         let t = this.p.yaw + (i * Math.PI) / 6,
@@ -187,7 +249,13 @@ export class Game {
     return false;
   }
   reload() {
-    if (!this.paused && !this.result && !this.loading && this.ammo < T.clip)
+    if (
+      !this.paused &&
+      !this.result &&
+      !this.loading &&
+      this.reserve > 0 &&
+      this.ammo < T.clip
+    )
       this.loading = T.reload;
   }
   fire() {
@@ -208,23 +276,23 @@ export class Game {
       dy = Math.sin(this.pitch),
       d = clear(p.x, p.y + 1.65, p.z, dx, dy, dz, 100),
       target: Actor | undefined;
+    let damage = 0;
     for (const a of this.alive.slice(1)) {
-      let x = a.x - p.x,
-        z = a.z - p.z,
-        y = a.y + 1 - p.y - 1.65,
-        t = x * dx + y * dy + z * dz;
-      if (
-        t > 0 &&
-        t < d &&
-        Math.hypot(x - t * dx, z - t * dz) < 0.52 &&
-        Math.abs(y - t * dy) < 0.92
-      ) {
+      const hit = actorHit(a, p.x, p.y + 1.65, p.z, dx, dy, dz, d);
+      if (hit.damage) {
         target = a;
-        d = t;
+        d = hit.distance;
+        damage = hit.damage;
       }
     }
     if (target) {
-      target.hp -= 38;
+      this.damage(
+        target,
+        damage,
+        p.x + dx * d,
+        p.y + 1.65 + dy * d,
+        p.z + dz * d,
+      );
       this.hit = 0.18;
       if (target.hp <= 0) this.kills++;
     }
@@ -235,11 +303,16 @@ export class Game {
     let dt = T.dt,
       p = this.p;
     this.time += dt;
+    this.splashes = this.splashes.filter((s) => this.time - s.time < 0.24);
     this.cool -= dt;
     this.hit -= dt;
     if (this.loading) {
       this.loading = Math.max(0, this.loading - dt);
-      if (!this.loading) this.ammo = T.clip;
+      if (!this.loading) {
+        const added = Math.min(this.reserve, T.clip - this.ammo);
+        this.reserve -= added;
+        this.ammo += added;
+      }
     }
     let s = Math.sin(p.yaw),
       c = Math.cos(p.yaw),
@@ -266,7 +339,7 @@ export class Game {
       if (Math.floor(this.time * 2) !== Math.floor((this.time - dt) * 2))
         this.noise("engine", b.x, b.z);
     } else {
-      if (input.jump && p.y <= floor(p.x, p.z) + 0.02) p.vy = T.jump;
+      if (input.jump && p.y <= support(p.x, p.z, p.y) + 0.02) p.vy = T.jump;
       move(
         p,
         ((-s * input.forward + c * input.side) * T.speed * dt) / l,
@@ -275,8 +348,21 @@ export class Game {
     }
     for (const a of this.alive) {
       a.vy -= T.gravity * dt;
+      const previous = a.y;
       a.y += a.vy * dt;
-      let g = floor(a.x, a.z);
+      if (a.vy > 0)
+        for (const b of nearby(a.x, a.z)) {
+          const roof = b.y - b.h / 2;
+          if (
+            overlaps(a.x, a.z, b, 0.4) &&
+            previous + height <= roof + 0.001 &&
+            a.y + height >= roof
+          ) {
+            a.y = roof - height;
+            a.vy = 0;
+          }
+        }
+      let g = support(a.x, a.z, previous);
       if (a.y <= g) {
         a.y = g;
         a.vy = 0;

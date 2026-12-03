@@ -28,6 +28,13 @@
       </header>
       <div class="landmarks"></div>
       <main>
+        <label class="map-select"
+          >Map
+          <select id="selection">
+            <option value="quarry">Copperfall Quarry</option>
+            <option value="gate">Saffron Gate</option>
+          </select></label
+        >
         <div class="eyebrow"><b></b> SURVIVAL PRACTICE</div>
         <h1>COPPERFALL<br />QUARRY<span>.</span></h1>
         <p class="desc">
@@ -54,8 +61,12 @@
       <div id="district"></div>
       <div id="alive"></div>
       <div id="cross">+</div>
-      <div id="vitals"></div>
-      <div id="ammo"></div>
+      <section id="combat">
+        <div><small>HEALTH</small><strong id="vitals"></strong></div>
+        <div><small>KILLS</small><strong id="kills"></strong></div>
+        <div><small>AMMO</small><strong id="ammo"></strong></div>
+        <span id="reloadState"></span>
+      </section>
       <div id="notice"></div>
     </div>
     <dialog>
