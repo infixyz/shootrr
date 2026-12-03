@@ -15,13 +15,7 @@ let g = new Game(),
 const dialog = document.querySelector("dialog")!,
   keys = new Set<string>();
 let sheet = "";
-const picker = $<HTMLSelectElement>("selection");
-picker.value = gate ? "gate" : "quarry";
-picker.onchange = () => {
-  const url = new URL(location.href);
-  url.searchParams.set("map", picker.value);
-  location.assign(url);
-};
+document.querySelector(`[data-map="${gate?"gate":"quarry"}"]`)!.setAttribute("aria-current","page");
 if (gate) {
   document.title = "SHOOTR — Saffron Gate";
   document.querySelector("h1")!.innerHTML = "SAFFRON<br>GATE<span>.</span>";
@@ -147,6 +141,7 @@ function pause() {
 }
 function show(title: string, body: string, id: string) {
   sheet = id;
+  $("close").hidden=id==="end";
   $("panel").innerHTML = "<h2>" + title + "</h2>" + body;
   if (!dialog.open) dialog.showModal();
 }
@@ -344,6 +339,7 @@ function frame(now: number) {
     $("district").textContent = district(g.p.x, g.p.z).toUpperCase();
     $("alive").textContent = g.alive.length + " / 31 ALIVE";
     $("ammo").textContent = g.ammo + " / " + g.reserve;
+    $<HTMLProgressElement>("hp-bar").value=Math.max(0,g.p.hp);
     $("vitals").textContent = "" + Math.max(0, g.p.hp);
     $("kills").textContent = String(g.kills);
     $("reloadState").textContent = g.loading

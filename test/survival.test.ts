@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Game, free } from "../src/sim.ts";
+import { Game, free, clear } from "../src/sim.ts";
 import { floor, tuning } from "../src/map.ts";
 const idle = { forward: 0, side: 0, jump: false, brake: false };
 function start(n: number) {
@@ -117,4 +117,12 @@ test("final districts, victory, elimination and fresh match", () => {
   assert.equal(replay.alive.length, 31);
   assert.equal(replay.time, 0);
   assert.ok(!replay.dropped);
+});
+
+test("quarry channel walls and ridge rails block movement and shots", () => {
+  assert.equal(free(20, 0, -26), false);
+  assert.ok(clear(18, 0.6, -26, 1, 0, 0, 6) < 2);
+  assert.equal(free(10, 12, 39), false);
+  assert.ok(clear(10, 13.14, 37, 0, 0, 1, 6) < 2);
+  assert.equal(free(0, 12, 39), true);
 });

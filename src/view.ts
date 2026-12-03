@@ -1,5 +1,5 @@
 import * as H from "three";
-import { gate, boxes, rand, tuning, floor } from "./map.ts";
+import { gate, boxes, tuning, floor } from "./map.ts";
 import type { Game } from "./sim.ts";
 export const renderer = new H.WebGLRenderer({
   antialias: true,
@@ -180,21 +180,6 @@ part(gun, 0, 0.02, -0.56, 0.055, 0.06, 0.24, "#303733");
 part(gun, 0, 0.12, -0.19, 0.07, 0.07, 0.08, "#323a36");
 part(gun, 0, -0.1, 0.2, 0.18, 0.14, 0.28, "#7a7054");
 const flash = part(gun, 0, 0.02, -0.72, 0.1, 0.09, 0.15, "#ffda79", true);
-for (let i = 0; i < (gate ? 0 : 26); i++) {
-  let x = rand() * 36 - 18,
-    z = 36 + rand() * 10;
-  if (Math.abs(x) < 3) continue;
-  part(
-    scene,
-    x,
-    12 + rand() * 0.4,
-    z,
-    1 + rand() * 2,
-    0.5 + rand(),
-    1 + rand(),
-    "#7b7667",
-  );
-}
 const lamp = new H.PointLight("#ff7d2c", 85, 14, 1.6);
 lamp.position.set(-17, 3, -21);
 if (!gate) scene.add(lamp);

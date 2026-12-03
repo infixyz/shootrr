@@ -28,18 +28,15 @@
       </header>
       <div class="landmarks"></div>
       <main>
-        <label class="map-select"
-          >Map
-          <select id="selection">
-            <option value="quarry">Copperfall Quarry</option>
-            <option value="gate">Saffron Gate</option>
-          </select></label
-        >
         <div class="eyebrow"><b></b> SURVIVAL PRACTICE</div>
         <h1>COPPERFALL<br />QUARRY<span>.</span></h1>
         <p class="desc">
           One quarry. Thirty opponents. Last one standing wins.
         </p>
+        <nav class="map-tiles" aria-label="Choose map">
+          <a href="?map=quarry" data-map="quarry"><img src="/src/images/quarry.jpg" alt=""><span>Copperfall Quarry</span></a>
+          <a href="?map=gate" data-map="gate"><img src="/src/images/gate.jpg" alt=""><span>Saffron Gate</span></a>
+        </nav>
         <div class="actions">
           <button id="deploy"><span>▶</span> Enter quarry</button
           ><button id="controls">Controls <kbd>?</kbd></button>
@@ -62,7 +59,7 @@
       <div id="alive"></div>
       <div id="cross">+</div>
       <section id="combat">
-        <div><small>HEALTH</small><strong id="vitals"></strong></div>
+        <div><small>HEALTH</small><strong id="vitals"></strong><progress aria-label="Health" id="hp-bar" max="100" value="100"></progress></div>
         <div><small>KILLS</small><strong id="kills"></strong></div>
         <div><small>AMMO</small><strong id="ammo"></strong></div>
         <span id="reloadState"></span>
