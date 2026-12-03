@@ -1,6 +1,6 @@
-# SHOOTR · Copperfall Quarry
+# SHOOTR + RACRR
 
-Local desktop-browser Survival practice. You and 30 independent bots enter a terraced mountain quarry with one life each. The last survivor wins.
+Two single-player desktop-browser games share an arcade menu. Choose **SHOOTR** for the existing Survival map picker or **RACRR** to race the Quarry Grand Prix.
 
 ## Play on your PC
 
@@ -10,9 +10,15 @@ Use Node.js 24 and a desktop browser with WebGL 2 and hardware acceleration. Fro
 npm run dev
 ```
 
-Open the localhost address printed by Vite and choose **Enter quarry**. Click inside the game if your browser asks to capture the mouse. The map, models, fonts, and synthesized sound are local. Internet access is needed for the initial dependency installation.
+Open the address printed by Vite and select a game. SHOOTR captures the mouse when you enter a match. The map, models, fonts, and synthesized sound are local. Internet access is needed for the initial dependency installation.
 
-## Controls
+## RACRR · Quarry Grand Prix
+
+Race three laps against 19 computer drivers in equal open-wheel cars. Use W or Up to accelerate, S or Down to brake, and A/D or Left/Right to steer. Press Shift or Space for a 2.4-second boost. It takes 11 seconds to recharge once the burst ends. Esc pauses the race. Rubbing wheels, rear-ending a rival, or hitting the wall costs speed and can send you sideways.
+
+The race tests exercise the starting grid, lights, pause, boost recharge, car contact and race classification. Browser checks exercised both launcher routes, driving, boosting, pausing, finishing and restarting.
+
+## SHOOTR controls
 
 | Action | Control |
 | --- | --- |

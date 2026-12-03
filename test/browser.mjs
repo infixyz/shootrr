@@ -12,7 +12,7 @@ try {
     viewport: { width: 1280, height: 800 },
   });
   page.on("pageerror", (e) => console.error(e));
-  await page.goto("http://localhost:3000");
+  await page.goto("http://localhost:3000/shootr.html");
   await page.waitForSelector(".tag");
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300);

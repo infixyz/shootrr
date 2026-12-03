@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>RACRR — Quarry Grand Prix</title>
+  </head>
+  <body>
+    <div id="race-world"></div>
+    <div id="paddock">
+      <header>
+        <a href="./">← Arcade</a><b>RACRR</b><small>GRAND PRIX</small>
+      </header>
+      <main>
+        <small>OPEN-WHEEL RACING</small>
+        <h1>QUARRY<br />GRAND PRIX<span>.</span></h1>
+        <p>20 drivers. Three laps. One spec car.</p>
+        <button id="start">▶ &nbsp; Race now</button
+        ><button id="help">Controls</button>
+      </main>
+    </div>
+    <section id="dash" hidden>
+      <div class="timing">
+        <small>POSITION</small><strong id="place"></strong
+        ><small id="lap"></small>
+      </div>
+      <div class="course">
+        <canvas
+          id="route"
+          width="175"
+          height="130"
+          aria-label="Circuit map"
+        ></canvas
+        ><small id="timer"></small>
+      </div>
+      <div id="signal"></div>
+      <div class="telemetry">
+        <strong id="speed"></strong> <small>KM/H</small>
+        <div class="charge"><i id="meter"></i></div>
+        <small id="energy"></small>
+      </div>
+      <div class="racekeys">
+        WASD / ARROWS · DRIVE &nbsp; SHIFT · BOOST &nbsp; ESC · PAUSE
+      </div>
+    </section>
+    <dialog>
+      <small>RACRR &nbsp;/&nbsp; QUARRY GRAND PRIX</small>
+      <h2 id="title"></h2>
+      <p id="detail"></p>
+      <div id="buttons"></div>
+    </dialog>
+    <script type="module" src="/src/race/main.ts"></script>
+  </body>
+</html>

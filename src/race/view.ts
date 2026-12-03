@@ -1,0 +1,461 @@
+import * as T from "three";
+import { track, length, halfWidth } from "./track.ts";
+import type { Race } from "./model.ts";
+export const colors = [
+  "#ec593c",
+  "#268287",
+  "#e2ae4d",
+  "#7088a7",
+  "#eee7ce",
+  "#a06680",
+  "#4a8b67",
+  "#c47646",
+  "#657994",
+  "#df944d",
+];
+const scene = new T.Scene(),
+  camera = new T.PerspectiveCamera(62, 1, 0.15, 930);
+const renderer = new T.WebGLRenderer({
+  antialias: true,
+  powerPreference: "high-performance",
+});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+document.querySelector("#race-world")!.append(renderer.domElement);
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+resize();
+addEventListener("resize", resize);
+scene.background = new T.Color("#b9d2cf");
+scene.fog = new T.FogExp2("#c9d2bc", 0.0029);
+const sky = new T.Mesh(
+  new T.SphereGeometry(730, 32, 16),
+  new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
+    uniforms: {
+      horizon: { value: new T.Color("#e6dec7") },
+      zenith: { value: new T.Color("#8fb8bf") },
+    },
+    vertexShader:
+      "varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader:
+      "varying vec3 d;uniform vec3 horizon;uniform vec3 zenith;void main(){gl_FragColor=vec4(mix(horizon,zenith,smoothstep(-.05,.53,normalize(d).y)),1.);\n#include <colorspace_fragment>\n}",
+  }),
+);
+scene.add(sky);
+scene.add(new T.HemisphereLight("#fff4d8", "#a2a393", 1.9));
+const sun = new T.DirectionalLight("#ffdfb4", 2.25);
+sun.position.set(-90, 160, 50);
+scene.add(sun);
+const cube = new T.BoxGeometry(),
+  rubber = new T.CylinderGeometry(1, 1, 1, 12),
+  material = new T.MeshLambertMaterial();
+rubber.rotateZ(Math.PI / 2);
+const m = new T.Object3D(),
+  world: T.Matrix4[] = [],
+  tints: T.Color[] = [];
+function block(
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  color: string,
+  rot = 0,
+) {
+  m.position.set(x, y, z);
+  m.scale.set(w, h, d);
+  m.rotation.set(0, rot, 0);
+  m.updateMatrix();
+  world.push(m.matrix.clone());
+  tints.push(new T.Color(color));
+}
+function roadside(
+  s: number,
+  l: number,
+  w: number,
+  h: number,
+  d: number,
+  color: string,
+  up = 0,
+) {
+  const p = track(s, l);
+  block(p.x, p.y + h / 2 + up, p.z, w, h, d, color, Math.atan2(p.tx, p.tz));
+}
+block(130, -3, 0, 1300, 5, 1200, "#819265");
+function strip(
+  a: number,
+  b: number,
+  up: number,
+  fn: (i: number) => string,
+  n = 600,
+) {
+  const pos: number[] = [],
+    col: number[] = [],
+    idx: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const c = new T.Color(fn(i));
+    for (const [s, l] of [
+      [i, a],
+      [i, b],
+      [i + 1, a],
+      [i + 1, b],
+    ]) {
+      const p = track((s / n) * length, l);
+      pos.push(p.x, p.y + up, p.z);
+      col.push(c.r, c.g, c.b);
+    }
+    const k = i * 4;
+    idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+  }
+  let g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  scene.add(
+    new T.Mesh(
+      g,
+      new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
+    ),
+  );
+}
+strip(-24, 24, -0.12, () => "#919967");
+strip(-11, 11, -0.04, () => "#a79b7d");
+strip(-halfWidth, halfWidth, 0, () => "#4d5252");
+for (let side of [-1, 1]) {
+  strip(side * 8.32, side * 8.48, 0.018, () => "#f1edd9");
+  strip(side * 8.48, side * 9.15, 0.014, (i) =>
+    Math.floor(i / 2) % 2 ? "#c85238" : "#dedac6",
+  );
+  for (let s = 0; s < length; s += 4)
+    roadside(
+      s,
+      side * 10.6,
+      0.65,
+      0.86,
+      4.2,
+      Math.floor(s / 12) % 2 ? "#838e83" : "#d7d5bc",
+    );
+}
+for (let i = 0; i < 20; i++) {
+  const s = -3 - i * 3.65,
+    l = i % 2 ? 2.8 : -2.8;
+  roadside(s + 2.55, l, 2.6, 0.035, 0.14, "#e9e6c9");
+  roadside(s + 2.15, l - 1.26, 0.14, 0.035, 0.8, "#e9e6c9");
+  roadside(s + 2.15, l + 1.26, 0.14, 0.035, 0.8, "#e9e6c9");
+}
+for (let i = 0; i < 24; i++)
+  for (let j = 0; j < 2; j++)
+    roadside(
+      j * 0.64,
+      -7.65 + i * 0.66,
+      0.66,
+      0.035,
+      0.65,
+      (i + j) % 2 ? "#252e30" : "#ecebdc",
+    );
+let seed = 31134;
+function rand() {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+const trackPoints = Array.from({ length: 240 }, (_, i) =>
+  track((i / 240) * length),
+);
+for (let i = 0; i < 800; i++) {
+  let x = rand() * 820 - 260,
+    z = rand() * 740 - 350;
+  if (
+    (x < 28 && x > -76 && z > 0 && z < 185) ||
+    trackPoints.some((p) => Math.hypot(x - p.x, z - p.z) < 24)
+  )
+    continue;
+  let h = 4 + rand() * 10;
+  block(x, h * 0.23 - 0.5, z, 0.8, h * 0.46, 0.8, "#76634a");
+  for (let k = 0; k < 3; k++)
+    block(
+      x,
+      h * (0.41 + 0.21 * k) - 0.5,
+      z,
+      h * (0.54 - k * 0.14),
+      h * 0.35,
+      h * (0.54 - k * 0.14),
+      ["#53755d", "#628262", "#728c68"][k],
+    );
+}
+for (let x = -350; x < 570; x += 9) {
+  const h = 32 + Math.abs(Math.sin(x * 0.014)) * 60 + rand() * 9;
+  for (let j = 0; j < 4; j++)
+    block(
+      x,
+      (h * (j + 1)) / 8,
+      -217 - j * 8,
+      10,
+      (h * (j + 1)) / 4,
+      18,
+      ["#a58e78", "#b29e86", "#bfac97", "#c8b8a1"][j],
+    );
+}
+// Main grandstand, individual seat rows and a floating canopy.
+for (let s = -72; s <= 68; s += 7) {
+  for (let row = 0; row < 8; row++) {
+    roadside(s, -17 - row * 1.1, 1.15, 1 + row * 0.59, 7.05, "#a39980");
+    for (let seat = 0; seat < 5; seat++)
+      roadside(
+        s - 2.6 + seat * 1.24,
+        -17 - row * 1.1,
+        0.8,
+        0.62,
+        0.85,
+        rand() > 0.44 ? "#bf6047" : "#e1b46a",
+        1 + row * 0.59,
+      );
+  }
+  roadside(s, -26, 0.45, 10, 0.45, "#434f4e");
+  roadside(s, -21, 13, 0.55, 7.1, "#50686a", 10);
+}
+// Pit garages with number bays and alternating open shutters.
+for (let i = 0; i < 11; i++) {
+  const s = -65 + i * 6.8;
+  roadside(s, 21, 11, 4.5, 6.6, "#d6c7aa");
+  roadside(s, 15.4, 0.16, 3.35, 5.4, "#344547");
+  roadside(s, 20, 12, 0.4, 6.9, "#ab5a45", 4.5);
+  roadside(s, 18, 6, 2, 6.5, "#577478", 4.9);
+}
+for (let s of [0, length * 0.33, length * 0.68]) {
+  for (let l of [-10, 10]) roadside(s, l, 0.7, 7, 0.85, "#384747");
+  roadside(s, 0, 21.2, 1.9, 1.1, "#354a49", 6.7);
+  const cv = document.createElement("canvas");
+  cv.width = 1024;
+  cv.height = 96;
+  const c = cv.getContext("2d")!;
+  c.fillStyle = "#273d3a";
+  c.fillRect(0, 0, 1024, 96);
+  c.fillStyle = "#ffd179";
+  c.textAlign = "center";
+  c.font = "bold italic 64px sans-serif";
+  c.fillText(
+    s === 0 ? "R A C R R    /    QUARRY GP" : "QUARRY  GRAND  PRIX",
+    512,
+    72,
+  );
+  const tex = new T.CanvasTexture(cv);
+  tex.colorSpace = T.SRGBColorSpace;
+  const mesh = new T.Mesh(
+    new T.PlaneGeometry(19, 1.6),
+    new T.MeshBasicMaterial({ map: tex, side: T.DoubleSide }),
+  );
+  const p = track(s - 0.61);
+  mesh.position.set(p.x, p.y + 7.7, p.z);
+  mesh.rotation.y = Math.atan2(-p.tx, -p.tz);
+  scene.add(mesh);
+}
+const scenery = new T.InstancedMesh(cube, material, world.length);
+world.forEach((a, i) => {
+  scenery.setMatrixAt(i, a);
+  scenery.setColorAt(i, tints[i]);
+});
+scene.add(scenery);
+type Piece = {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  h: number;
+  d: number;
+  color: string;
+  wheel?: boolean;
+  tilt?: number;
+};
+const pieces: Piece[] = [];
+function body(
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  color: string,
+  tilt = 0,
+) {
+  pieces.push({ x, y, z, w, h, d, color, tilt });
+}
+body(0, 0.26, 0, 1.42, 0.18, 3.35, "#202a29");
+body(0, 0.54, -0.1, 0.65, 0.52, 2.95, "paint");
+body(0, 0.48, 1.23, 0.37, 0.31, 1.65, "paint", 0.12);
+body(0, 0.64, 1.23, 0.13, 0.025, 1.5, "#f1e6cb", 0.12);
+body(0, 0.23, 1.99, 1.92, 0.12, 0.47, "#273633");
+body(0, 0.36, 2.02, 1.5, 0.08, 0.29, "paint");
+body(0, 0.9, -1.81, 1.82, 0.14, 0.53, "paint");
+body(0, 0.67, -1.8, 0.13, 0.46, 0.2, "#333b36");
+for (let side of [-1, 1]) {
+  body(side * 0.5, 0.53, -0.22, 0.42, 0.4, 1.39, "paint");
+  body(side * 0.53, 0.64, 0.45, 0.34, 0.19, 0.12, "#24302d");
+  body(side * 0.87, 0.78, -1.8, 0.09, 0.52, 0.61, "#283532");
+  body(side * 0.91, 0.31, 1.96, 0.08, 0.24, 0.6, "paint");
+  body(side * 0.43, 0.39, 1.1, 0.68, 0.08, 0.12, "#26322f");
+  body(side * 0.43, 0.39, -1.17, 0.68, 0.1, 0.12, "#26322f");
+  for (let z of [-1.19, 1.18]) {
+    pieces.push({
+      x: side * 0.83,
+      y: 0.39,
+      z,
+      w: 0.4,
+      h: 0.39,
+      d: 0.39,
+      color: "#222827",
+      wheel: true,
+    });
+    pieces.push({
+      x: side * 1.035,
+      y: 0.39,
+      z,
+      w: 0.018,
+      h: 0.26,
+      d: 0.26,
+      color: "#bd9d63",
+      wheel: true,
+    });
+    pieces.push({
+      x: side * 1.048,
+      y: 0.39,
+      z,
+      w: 0.024,
+      h: 0.205,
+      d: 0.205,
+      color: "#353d3b",
+      wheel: true,
+    });
+  }
+}
+// Contrasting wing elements, a striped engine cover and rear rain light.
+body(0, 0.98, -1.83, 1.74, 0.045, 0.16, "#f4deae");
+body(0, 1.18, -0.56, 0.18, 0.05, 0.48, "#f7ddaa");
+body(0, 0.45, -1.76, 0.15, 0.14, 0.12, "#ff4a34");
+for (const side of [-1, 1]) {
+  body(side * 0.71, 0.48, -0.22, 0.025, 0.09, 1.1, "#f2dfb5");
+  body(side * 0.37, 0.81, 0.48, 0.12, 0.08, 0.17, "paint");
+}
+body(0, 0.83, 0.16, 0.52, 0.15, 0.63, "#25312e");
+body(0, 1.04, 0.12, 0.31, 0.32, 0.34, "#f2dca1");
+body(0, 1.08, 0.3, 0.28, 0.11, 0.05, "#334a50");
+body(0, 1.02, -0.5, 0.38, 0.37, 0.65, "paint");
+body(0, 1.1, -0.68, 0.14, 0.29, 0.77, "paint");
+body(0, 0.99, 0.54, 0.07, 0.32, 0.09, "#313b39");
+body(0, 1.15, 0.37, 0.55, 0.065, 0.33, "#313b39");
+const parts = [false, true].map((wheel) => {
+  const group = pieces.filter((p) => !!p.wheel === wheel),
+    mesh = new T.InstancedMesh(
+      wheel ? rubber : cube,
+      material,
+      20 * group.length,
+    );
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  return { mesh, group };
+});
+const shadow = new T.InstancedMesh(
+  new T.PlaneGeometry(2.24, 4.65),
+  new T.MeshBasicMaterial({
+    color: "#242a28",
+    opacity: 0.45,
+    transparent: true,
+    depthWrite: false,
+  }),
+  20,
+);
+shadow.frustumCulled = false;
+scene.add(shadow);
+const root = new T.Object3D(),
+  local = new T.Object3D(),
+  matrix = new T.Matrix4();
+for (const { mesh, group } of parts)
+  for (let i = 0; i < 20; i++)
+    group.forEach((p, j) =>
+      mesh.setColorAt(
+        i * group.length + j,
+        new T.Color(
+          p.color === "paint"
+            ? i === 11
+              ? "#df583c"
+              : colors[i % colors.length]
+            : p.color,
+        ),
+      ),
+    );
+const exhaust = new T.InstancedMesh(
+  cube,
+  new T.MeshBasicMaterial({ color: "#78e0ee" }),
+  20,
+);
+exhaust.frustumCulled = false;
+scene.add(exhaust);
+export function draw(r: Race, preview = false) {
+  let flames = 0;
+  for (const car of r.cars) {
+    const p = track(car.s, car.lane);
+    root.position.set(p.x, p.y + 0.03, p.z);
+    root.rotation.order = "YXZ";
+    root.rotation.set(
+      -Math.atan(p.slope),
+      Math.atan2(p.tx, p.tz) - car.angle,
+      0,
+      "YXZ",
+    );
+    root.updateMatrix();
+    if (car.boostLeft > 0) {
+      const l = 0.38 + 0.25 * Math.abs(Math.sin(r.time * 35));
+      local.position.set(0, 0.39, -1.76 - l / 2);
+      local.scale.set(0.18, 0.16, l);
+      local.rotation.set(0, 0, 0);
+      local.updateMatrix();
+      exhaust.setMatrixAt(
+        flames++,
+        matrix.multiplyMatrices(root.matrix, local.matrix),
+      );
+    }
+    for (const { group, mesh } of parts) {
+      group.forEach((piece, j) => {
+        local.position.set(piece.x, piece.y, piece.z);
+        local.rotation.set(piece.tilt ?? 0, 0, 0);
+        local.scale.set(piece.w, piece.h, piece.d);
+        local.updateMatrix();
+        matrix.multiplyMatrices(root.matrix, local.matrix);
+        mesh.setMatrixAt(car.id * group.length + j, matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    local.position.set(0, 0.015, 0);
+    local.scale.set(1, 1, 1);
+    local.rotation.set(-Math.PI / 2, 0, 0);
+    local.updateMatrix();
+    shadow.setMatrixAt(
+      car.id,
+      matrix.multiplyMatrices(root.matrix, local.matrix),
+    );
+  }
+  exhaust.count = flames;
+  exhaust.instanceMatrix.needsUpdate = true;
+  shadow.instanceMatrix.needsUpdate = true;
+  const c = r.player,
+    p = track(c.s, c.lane),
+    ahead = track(c.s + 12, c.lane * 0.8);
+  if (preview) {
+    const side = track(c.s + 4.1, c.lane - 4.3);
+    camera.position.set(side.x, side.y + 2.1, side.z);
+    camera.lookAt(p.x, p.y + 0.6, p.z);
+  } else {
+    const rear = track(c.s - 8.2, c.lane * 0.93);
+    camera.position.set(rear.x, rear.y + 3.25, rear.z);
+    camera.lookAt(ahead.x, ahead.y + 1.25, ahead.z);
+    if (c.skid > 0) camera.rotateZ(0.025 * c.skid * Math.sin(r.time * 25));
+  }
+  camera.fov = preview ? 46 : 62 + Math.min(8, c.v / 10);
+  camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+}

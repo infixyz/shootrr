@@ -83,9 +83,12 @@ test("motorbike drives, brakes and dismounts clear of the shed wall", () => {
   assert.ok(g.mount());
   assert.ok(!g.riding && free(g.p.x, g.p.y, g.p.z));
 });
-test("full population simulation including AI and movement", () => {
+test("full population simulation including AI and movement", (context) => {
+  // Use a repeatable match so a random early elimination cannot end the timing sample.
+  let seed=771;
+  context.mock.method(Math,"random",()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296});
   let g = start(30);
-  Object.assign(g.p, { x: 101, z: 100, y: floor(101, 100) });
+  Object.assign(g.p, { x: -103, z: -103, y: floor(-103, -103) });
   assert.equal(g.alive.length, 31);
   let t = performance.now();
   for (let i = 0; i < 300; i++) g.tick(idle);
