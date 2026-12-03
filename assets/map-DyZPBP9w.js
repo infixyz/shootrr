@@ -1,0 +1,1 @@
+import{t,o as a,p as i,q as e,r as n,s as r,u as c}from"./index-DxQalrGf.js";const s=typeof location<"u"&&new URLSearchParams(location.search).get("map")==="gate",l=s?e:n,d=s?a:i,f=s?r:c,m=l.filter(o=>o.solid),p={...t,limit:s?83:t.limit};export{l as b,f as d,d as f,s as g,m as s,p as t};
