@@ -270,24 +270,57 @@ dialog button {
 }
 
 .race-choice {
-  display: inline-flex;
-  gap: 3px;
-  padding: 4px;
-  background: #172a26eb;
-  border: 1px solid #a1a997;
-  border-radius: 4px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: min(400px, 92vw);
+  margin: 0 0 18px;
 }
 .race-choice a {
-  padding: 9px 18px;
+  position: relative;
+  overflow: hidden;
+  height: 102px;
+  border: 2px solid #8d9990;
+  border-radius: 4px;
+  background: #26332e;
+}
+.race-choice img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.race-choice span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 9px 12px;
+  background: linear-gradient(transparent, #11221ceb);
   font:
-    bold 15px Arial,
+    700 25px/1 "Barlow Condensed",
     sans-serif;
-  color: #f7efda;
-  border-radius: 2px;
+}
+.race-choice small {
+  color: #fff6e6;
+  font-size: 9px;
+  letter-spacing: 0.5px;
+  margin-top: 3px;
 }
 .race-choice a[aria-current="page"] {
-  background: #ffd396;
-  color: #26332e;
+  border-color: #ffad76;
+}
+.race-choice a:hover {
+  border-color: #fff6e6;
+}
+#paddock {
+  overflow: auto;
+}
+#paddock main {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  margin: clamp(20px, 8vh, 90px) 4% 20px;
 }
 #pit-status[hidden] {
   display: none;

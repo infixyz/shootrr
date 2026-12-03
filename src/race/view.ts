@@ -130,10 +130,7 @@ strip(-24, 24, -0.12, () => "#919967");
 strip(-11, 11, -0.04, () => "#a79b7d");
 strip(-halfWidth, halfWidth, 0, () => "#4d5252");
 for (let side of [-1, 1]) {
-  strip(side * 8.32, side * 8.48, 0.018, () => "#f1edd9");
-  strip(side * 8.48, side * 9.15, 0.014, (i) =>
-    Math.floor(i / 2) % 2 ? "#c85238" : "#dedac6",
-  );
+  strip(side * 8.4, side * 9.15, 0.014, () => "#989589");
   for (let s = 0; s < length; s += 4) {
     const local = s > length / 2 ? s - length : s;
     if (
@@ -143,33 +140,9 @@ for (let side of [-1, 1]) {
         (local >= pit.merge - 2 && local <= pit.exit + 2))
     )
       continue;
-    roadside(
-      s,
-      side * 10.6,
-      0.65,
-      0.86,
-      4.2,
-      Math.floor(s / 12) % 2 ? "#838e83" : "#d7d5bc",
-    );
+    roadside(s, side * 10.6, 0.65, 0.86, 4.2, "#aaa99a");
   }
 }
-for (let i = 0; i < 20; i++) {
-  const s = -3 - i * 3.65,
-    l = i % 2 ? 2.8 : -2.8;
-  roadside(s + 2.55, l, 2.6, 0.035, 0.14, "#e9e6c9");
-  roadside(s + 2.15, l - 1.26, 0.14, 0.035, 0.8, "#e9e6c9");
-  roadside(s + 2.15, l + 1.26, 0.14, 0.035, 0.8, "#e9e6c9");
-}
-for (let i = 0; i < 24; i++)
-  for (let j = 0; j < 2; j++)
-    roadside(
-      j * 0.64,
-      -7.65 + i * 0.66,
-      0.66,
-      0.035,
-      0.65,
-      (i + j) % 2 ? "#252e30" : "#ecebdc",
-    );
 let seed = 31134;
 function rand() {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -236,7 +209,6 @@ if (!bike) {
     const lane = pitLane(s, 5);
     roadside(s, lane, 4.1, 0.04, 1.15, "#525f61");
     roadside(s, lane + 1.93, 0.13, 0.07, 1.15, "#e8cc78");
-    if (s % 5 === 0) roadside(s, lane, 0.18, 0.08, 1.5, "#ebcb66");
   }
   for (const s of [pit.box - 3, pit.box + 3])
     roadside(s, pit.lane, 3.8, 0.09, 0.25, "#ffce65");
@@ -254,7 +226,7 @@ if (!bike) {
   for (let s = 0; s < length; s += 9) {
     const p = track(s),
       pier = s > length * 0.42 && s < length * 0.54;
-    roadside(s, 0, pier ? 20 : 48, 1.5, 12, pier ? "#a6a99e" : "#899767", -1.7);
+    roadside(s, 0, pier ? 20 : 48, 1.5, 12, pier ? "#a6a99e" : "#899767", -3.2);
     if (pier) {
       if (Math.floor(s / 9) % 3 === 0)
         roadside(s, 0, 4, p.y + 3, 4, "#9c9e8f", -p.y - 3);

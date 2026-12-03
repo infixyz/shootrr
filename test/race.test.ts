@@ -51,7 +51,7 @@ test("a full AI-driven player race reaches a stable three-lap result", () => {
   const r = new Race();
   for (let i = 0; i < 60 * 300 && !r.done; i++) r.step(r.ai(r.player));
   assert.ok(r.done);
-  assert.ok(r.player.s >= length * laps);
+  assert.ok(r.order[0].s >= length * laps);
   assert.ok(Number.isFinite(r.player.best));
   assert.equal(new Set(r.order.map((c) => c.id)).size, 20);
   const time = r.time;
@@ -201,7 +201,7 @@ test("Beacon Coast is a larger circuit with a complete 20-bike race", () => {
   assert.equal(race.cars.length, 20);
   for (let i = 0; i < 60 * 180 && !race.done; i++)
     race.step(race.ai(race.player));
-  assert.ok(race.done && race.player.s >= race.course.length);
+  assert.ok(race.done && race.order[0].s >= race.course.length);
 });
 test("bike contact unseats both riders for 180 unpaused ticks and allows a safe remount", () => {
   const r = new Race(1, true),
@@ -241,4 +241,24 @@ test("bike boost lifts the front wheel, increases speed and ends on a barrier hi
   r.step(coast);
   assert.equal(r.player.fallTicks, 180);
   assert.equal(r.player.boostLeft, 0);
+});
+
+test("leader ends either event at the selected distance while the player is a lap behind", () => {
+  for (const bike of [false, true]) {
+    const race = new Race(2, bike);
+    race.lights = 0;
+    const leader = race.cars[0];
+    leader.s = race.course.length - 0.05;
+    leader.v = 30;
+    race.step(coast);
+    assert.equal(race.done, false);
+    leader.s = race.course.length * 2 - 0.05;
+    race.step(coast);
+    assert.equal(race.done, true);
+    assert.equal(race.order[0], leader);
+    assert.equal(race.player.finish, 0);
+    const time = race.time;
+    race.step(coast);
+    assert.equal(race.time, time);
+  }
 });

@@ -13,6 +13,20 @@ if (bike) {
   $("sheet-event").textContent = "RACRR / BEACON COAST GP";
   $("pit-status").hidden = true;
 }
+const lapInput = $("laps") as HTMLInputElement;
+const lapParam = new URLSearchParams(location.search).get("laps");
+if (lapParam && /^[1-9]\d?$/.test(lapParam)) lapInput.value = lapParam;
+function updateTileLinks() {
+  document
+    .querySelectorAll<HTMLAnchorElement>(".race-choice a")
+    .forEach((link) => {
+      const url = new URL(link.href);
+      if (lapInput.validity.valid) url.searchParams.set("laps", lapInput.value);
+      link.href = url.href;
+    });
+}
+lapInput.addEventListener("input", updateTileLinks);
+updateTileLinks();
 let race = new Race(undefined, bike),
   running = false,
   last = performance.now(),
@@ -182,7 +196,7 @@ function frame(now: number) {
       pos = race.order.indexOf(c) + 1;
     $("place").textContent = pos + " / 20";
     $("lap").textContent =
-      "LAP " +
+      (c.s >= (race.laps - 1) * length ? "FINAL LAP " : "LAP ") +
       Math.max(1, Math.min(race.laps, Math.floor(c.s / length) + 1)) +
       " / " +
       race.laps;
@@ -251,12 +265,11 @@ function frame(now: number) {
       void audio?.suspend();
       sheet(
         "Chequered flag",
-        "Finished P" +
+        "Classified P" +
           pos +
           " of 20\nRace time " +
-          clock(c.finish) +
-          " · Best lap " +
-          clock(c.best),
+          clock(race.order[0].finish) +
+          (Number.isFinite(c.best) ? " · Best lap " + clock(c.best) : ""),
         [
           ["restart", "Race again"],
           ["exit", "Arcade"],

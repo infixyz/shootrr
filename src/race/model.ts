@@ -409,12 +409,20 @@ export class Race {
         }
         c.nextLine = (Math.floor(c.s / length) + 1) * length;
         c.lapStart = this.time;
-        if (c.s >= this.laps * length) c.finish = this.time;
+      }
+      const finishLine = this.laps * length;
+      if (c.s >= finishLine) {
+        const fraction = clamp(
+          (finishLine - last) / Math.max(0.000001, c.s - last),
+          0,
+          1,
+        );
+        c.finish = this.time - (1 - fraction) * dt;
       }
     }
     for (let i = 0; i < 20; i++)
       for (let j = i + 1; j < 20; j++) this.contact(this.cars[i], this.cars[j]);
-    this.done = this.player.finish > 0;
+    this.done = this.cars.some((c) => c.finish > 0);
   }
   private fall(c: Car) {
     if (c.protectedTicks) return;

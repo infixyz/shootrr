@@ -12,12 +12,20 @@
         <a href="./">← Arcade</a><b>RACRR</b><small>GRAND PRIX</small>
       </header>
       <main>
-        <nav class="race-choice" aria-label="Race type">
-          <a id="cars" href="./racrr.html">Car race</a
-          ><a id="bikes" href="./racrr.html?race=bike">Bike race</a>
-        </nav>
         <h1 id="event-title">QUARRY<br />GRAND PRIX<span>.</span></h1>
-        <p id="event-grid">20 drivers. One spec car.</p>
+        <p id="event-grid">20 drivers · 1.16 km quarry circuit</p>
+        <nav class="race-choice" aria-label="Choose a race">
+          <a id="cars" href="./racrr.html"
+            ><img src="/src/images/car-grid.jpg" alt="" /><span
+              >Car race<small>Quarry Grand Prix</small></span
+            ></a
+          >
+          <a id="bikes" href="./racrr.html?race=bike"
+            ><img src="/src/images/bike-grid.jpg" alt="" /><span
+              >Bike race<small>Beacon Coast GP</small></span
+            ></a
+          >
+        </nav>
         <label class="lap-choice"
           >Race laps
           <input id="laps" type="number" value="3" min="1" max="99" required
