@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>RACRR — Quarry Grand Prix</title>
-    <script type="module" crossorigin src="./assets/racrr-DsP3jui8.js"></script>
+    <script type="module" crossorigin src="./assets/racrr-BaWWWI-a.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-B5Qt9EMX.js">
     <link rel="modulepreload" crossorigin href="./assets/three.module-8_6dNBrM.js">
-    <link rel="stylesheet" crossorigin href="./assets/racrr-B-3Cx_Xw.css">
+    <link rel="stylesheet" crossorigin href="./assets/racrr-DXU0byZf.css">
   </head>
   <body>
     <div id="race-world"></div>
@@ -16,9 +16,12 @@
         <a href="./">← Arcade</a><b>RACRR</b><small>GRAND PRIX</small>
       </header>
       <main>
-        <small>OPEN-WHEEL RACING</small>
-        <h1>QUARRY<br />GRAND PRIX<span>.</span></h1>
-        <p>20 drivers. One spec car.</p>
+        <nav class="race-choice" aria-label="Race type">
+          <a id="cars" href="./racrr.html">Car race</a
+          ><a id="bikes" href="./racrr.html?race=bike">Bike race</a>
+        </nav>
+        <h1 id="event-title">QUARRY<br />GRAND PRIX<span>.</span></h1>
+        <p id="event-grid">20 drivers. One spec car.</p>
         <label class="lap-choice"
           >Race laps
           <input id="laps" type="number" value="3" min="1" max="99" required
@@ -56,7 +59,7 @@
       </div>
     </section>
     <dialog>
-      <small>RACRR &nbsp;/&nbsp; QUARRY GRAND PRIX</small>
+      <small id="sheet-event">RACRR &nbsp;/&nbsp; QUARRY GRAND PRIX</small>
       <h2 id="title"></h2>
       <p id="detail"></p>
       <div id="buttons"></div>
