@@ -325,3 +325,23 @@ dialog button {
 #pit-status[hidden] {
   display: none;
 }
+
+.standings {
+  position: absolute;
+  top: 124px;
+  bottom: 68px;
+  left: 22px;
+  width: 135px;
+  overflow-y: auto;
+  pointer-events: auto;
+  scrollbar-width: thin;
+  height: fit-content;
+  max-height: calc(100% - 192px);
+  border-radius: 3px;
+  background: #182722e6;
+}
+.standings table { width: 100%; border-collapse: collapse; font: 600 14px/1.1 "Barlow Condensed", sans-serif; }
+.standings th { position: sticky; top: 0; background: #253a31; font: 10px "Space Mono",monospace; text-transform: uppercase; text-align: left; padding: 4px 8px; }
+.standings td { padding: 1px 8px; height: clamp(16px,2.35vh,23px); font-variant-numeric: tabular-nums; }
+.standings td:first-child { color: #c2cfbf; width: 35px; text-align: right; }
+.standings tr.own-racer td { background: #74452f; color: #ffecd5; font-weight: 800; }

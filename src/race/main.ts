@@ -35,6 +35,14 @@ let race = new Race(undefined, bike),
 const keys = new Set<string>(),
   dialog = document.querySelector("dialog")!,
   map = ($("route") as HTMLCanvasElement).getContext("2d")!;
+// Positions are the fixed rows. A racer's starting grid ID supplies its name
+// even when overtakes or pit stops move it to another row.
+const standingRows = race.cars.map((_, index) => {
+  const row = ($("standings-rows") as HTMLTableSectionElement).insertRow();
+  row.insertCell().textContent = String(index + 1);
+  const name = row.insertCell();
+  return {row, name, racerId: -1};
+});
 const path = new Path2D();
 function coords(s: number) {
   const p = track(s);
@@ -193,7 +201,15 @@ function frame(now: number) {
     }
     draw(race, false, race.done ? 1 : acc / dt, elapsed);
     const c = race.player,
-      pos = race.order.indexOf(c) + 1;
+      order = race.order,
+      pos = order.indexOf(c) + 1;
+    order.forEach((racer, index) => {
+      const entry = standingRows[index];
+      if (entry.racerId === racer.id) return;
+      entry.racerId = racer.id;
+      entry.name.textContent = "Grid " + (racer.id + 1) + (racer === c ? " · You" : "");
+      entry.row.classList.toggle("own-racer", racer === c);
+    });
     $("place").textContent = pos + " / 20";
     $("lap").textContent =
       (c.s >= (race.laps - 1) * length ? "FINAL LAP " : "LAP ") +
