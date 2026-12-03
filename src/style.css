@@ -416,3 +416,4 @@ input {
 #hud.hurt {
   box-shadow: inset 0 0 42px #932f3888;
 }
+#menu{background-position:center;background-size:cover;background-repeat:no-repeat}

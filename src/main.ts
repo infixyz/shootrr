@@ -1,13 +1,16 @@
 /// <reference types="vite/client" />
 import "./style.css";
-import { Vector3 } from "three";
-import { Game } from "./sim.ts";
-import { gate, solids, district, tuning } from "./map.ts";
-import { camera, render } from "./view.ts";
+import { PerspectiveCamera, Vector3 } from "three";
+import type { Game } from "./sim.ts";
+import { gateBoxes, gateDistrict } from "./gate.ts";
+import { district as quarryDistrict, tuning } from "./quarry.ts";
+let gate = new URLSearchParams(location.search).get("map") === "gate";
+let g: Game;
+let createGame: () => Game;
+let render: typeof import("./view.ts").render;
 const $ = <E extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as E;
-let g = new Game(),
-  menu = true,
+let menu = true,
   mouse = false,
   volume = Number(localStorage.getItem("volume") ?? 0.45),
   sens = Number(localStorage.getItem("sens") ?? 1),
@@ -15,17 +18,56 @@ let g = new Game(),
 const dialog = document.querySelector("dialog")!,
   keys = new Set<string>();
 let sheet = "";
-document.querySelector(`[data-map="${gate?"gate":"quarry"}"]`)!.setAttribute("aria-current","page");
-if (gate) {
-  document.title = "SHOOTR — Saffron Gate";
-  document.querySelector("h1")!.innerHTML = "SAFFRON<br>GATE<span>.</span>";
-  document.querySelector(".desc")!.textContent =
-    "From the silk bazaar to the aqueduct. Thirty rivals, one survivor.";
-  $("deploy").innerHTML = "<span>▶</span> Enter city";
-  document.querySelector(".mapfoot")!.innerHTML = "<i></i> SOUTH GATE";
+const tiles = Array.from(
+  document.querySelectorAll<HTMLAnchorElement>(".map-tiles a"),
+);
+function selectMap(city: boolean) {
+  gate = city;
+  for (const tile of tiles) {
+    if (tile.dataset.map === (gate ? "gate" : "quarry")) {
+      tile.setAttribute("aria-current", "page");
+      $("menu").style.backgroundImage =
+        "url(" + tile.querySelector("img")!.src + ")";
+    } else tile.removeAttribute("aria-current");
+  }
+  document.title = "SHOOTR — " + (gate ? "Saffron Gate" : "Copperfall Quarry");
+  document.querySelector("h1")!.innerHTML =
+    (gate ? "SAFFRON<br>GATE" : "COPPERFALL<br>QUARRY") + "<span>.</span>";
+  document.querySelector(".desc")!.textContent = gate
+    ? "From the silk bazaar to the aqueduct. Thirty rivals, one survivor."
+    : "One quarry. Thirty opponents. Last one standing wins.";
+  $("deploy").innerHTML =
+    "<span>▶</span> " + (gate ? "Enter city" : "Enter quarry");
+  document.querySelector(".mapfoot")!.innerHTML =
+    "<i></i> " + (gate ? "SOUTH GATE" : "RIDGE OVERLOOK");
+  map();
+  placeMarks();
 }
-const marks: ReadonlyArray<readonly [string, string, number, number, number]> =
-  gate
+for (const tile of tiles)
+  tile.addEventListener("click", (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+      return;
+    event.preventDefault();
+    history.replaceState(null, "", tile.href);
+    selectMap(tile.dataset.map === "gate");
+  });
+function placeMarks() {
+  const camera = new PerspectiveCamera(63, 2, 0.05, 330);
+  if (gate) {
+    camera.position.set(39, 31, 64);
+    camera.lookAt(-8, 6, -8);
+  } else {
+    camera.position.set(16, 23, 44);
+    camera.lookAt(-2, 6, -7);
+  }
+  camera.updateMatrixWorld();
+  const width = Math.max(innerWidth, 2 * innerHeight),
+    height = width / 2;
+  const container = document.querySelector(".landmarks")!;
+  container.replaceChildren();
+  const marks: ReadonlyArray<
+    readonly [string, string, number, number, number]
+  > = gate
     ? [
         ["01", "SILK BAZAAR", -52, 6, 0],
         ["02", "LANTERN SQUARE", 0, 29, 0],
@@ -36,18 +78,23 @@ const marks: ReadonlyArray<readonly [string, string, number, number, number]> =
         ["02", "GANTRY CRANE", 4, 17, 0],
         ["03", "PUMP STATION", 26, 9, -5],
       ] as const);
-for (const [i, name] of marks) {
-  let e = document.createElement("div");
-  e.className = "tag";
-  e.innerHTML = "<b>" + i + "</b> " + name;
-  document.querySelector(".landmarks")!.append(e);
+  for (const [i, name, x, y, z] of marks) {
+    let e = document.createElement("div");
+    e.className = "tag";
+    e.innerHTML = "<b>" + i + "</b> " + name;
+    const pos = new Vector3(x, y, z).project(camera);
+    e.style.left = (innerWidth + pos.x * width) / 2 + "px";
+    e.style.top = (innerHeight - pos.y * height) / 2 + "px";
+    container.append(e);
+  }
 }
 function map() {
   const c = $<HTMLCanvasElement>("chart").getContext("2d")!;
   c.fillStyle = "#29322b";
   c.fillRect(0, 0, 320, 144);
   if (gate) {
-    for (const b of solids) {
+    for (const b of gateBoxes) {
+      if (!b.solid) continue;
       c.fillStyle = b.c;
       c.fillRect(
         160 + (b.x - b.w / 2) * 1.78,
@@ -104,7 +151,8 @@ function map() {
   c.lineTo(164, 122);
   c.fill();
 }
-map();
+selectMap(gate);
+window.addEventListener("resize", placeMarks);
 function tone(
   freq: number,
   duration: number,
@@ -141,7 +189,7 @@ function pause() {
 }
 function show(title: string, body: string, id: string) {
   sheet = id;
-  $("close").hidden=id==="end";
+  $("close").hidden = id === "end";
   $("panel").innerHTML = "<h2>" + title + "</h2>" + body;
   if (!dialog.open) dialog.showModal();
 }
@@ -164,23 +212,38 @@ function close() {
   if (!menu && g.result) result();
   else if (!menu) paused();
 }
-function play(reset: boolean) {
-  if (reset) {
-    g = new Game();
-    ambient = 0;
-  }
+async function play(reset: boolean) {
+  const first = menu;
   menu = false;
   $("menu").hidden = true;
   $("hud").hidden = false;
   dialog.close();
   ctx ??= new AudioContext();
   void ctx.resume();
-  g.paused = true;
-  try {
-    const req = document.body.requestPointerLock();
-    req?.catch(() => paused());
-  } catch {
-    paused();
+  const capture = Promise.resolve()
+    .then(() => document.body.requestPointerLock())
+    .then(
+      () => true,
+      () => false,
+    );
+  if (first) {
+    const [sim, view] = await Promise.all([
+      import("./sim.ts"),
+      import("./view.ts"),
+    ]);
+    createGame = () => new sim.Game();
+    render = view.render;
+  }
+  if (reset) {
+    g = createGame();
+    ambient = 0;
+  }
+  const captured = await capture;
+  g.paused = !captured || !document.pointerLockElement;
+  if (g.paused) paused();
+  if (first) {
+    last = performance.now();
+    requestAnimationFrame(frame);
   }
 }
 function settings() {
@@ -218,11 +281,7 @@ document.addEventListener("click", (e) => {
       play(false);
       break;
     case "leave":
-      menu = true;
-      g = new Game();
-      dialog.close();
-      $("menu").hidden = false;
-      $("hud").hidden = true;
+      location.reload();
       break;
     case "close":
       close();
@@ -274,17 +333,17 @@ document.addEventListener("input", (e) => {
   localStorage.setItem(a.id, a.value);
 });
 document.addEventListener("pointerlockchange", () => {
-  if (menu) return;
+  if (menu || !g) return;
   if (document.pointerLockElement) {
     g.paused = false;
     void ctx?.resume();
   } else if (!dialog.open && !g.result) paused();
 });
 window.addEventListener("blur", () => {
-  if (!menu && !g.paused) paused();
+  if (!menu && g && !g.paused) paused();
 });
 document.addEventListener("mousemove", (e) => {
-  if (!g.paused) {
+  if (g && !g.paused) {
     g.p.yaw -= e.movementX * 0.002 * sens;
     g.pitch = Math.max(
       -1.45,
@@ -294,7 +353,7 @@ document.addEventListener("mousemove", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (menu && e.key === "?" && !dialog.open) controls();
-  if (g.paused) return;
+  if (!g || g.paused) return;
   keys.add(e.code);
   if (e.code === "KeyR") g.reload();
   if (e.code === "KeyE" && !e.repeat && !g.useCache()) g.mount();
@@ -302,14 +361,12 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("keyup", (e) => keys.delete(e.code));
 document.addEventListener("mousedown", (e) => {
-  if (!g.paused && e.button === 0) mouse = true;
+  if (g && !g.paused && e.button === 0) mouse = true;
 });
 document.addEventListener("mouseup", () => (mouse = false));
 let last = performance.now(),
   acc = 0,
-  ambient = 0,
-  drawMenu = true;
-window.addEventListener("resize", () => (drawMenu = true));
+  ambient = 0;
 function frame(now: number) {
   acc += Math.min(0.15, (now - last) / 1000);
   last = now;
@@ -323,23 +380,15 @@ function frame(now: number) {
     });
     acc -= tuning.dt;
   }
-  if (!menu || drawMenu) {
-    render(g, menu);
-    drawMenu = !menu;
-    if (menu) {
-      marks.forEach(([, , x, y, z], i) => {
-        let v = new Vector3(x, y, z).project(camera),
-          el = document.querySelectorAll<HTMLElement>(".tag")[i];
-        el.style.left = (v.x * 0.5 + 0.5) * 100 + "%";
-        el.style.top = (-v.y * 0.5 + 0.5) * 100 + "%";
-      });
-    }
-  }
+  render(g, false);
   if (!menu) {
-    $("district").textContent = district(g.p.x, g.p.z).toUpperCase();
+    $("district").textContent = (gate ? gateDistrict : quarryDistrict)(
+      g.p.x,
+      g.p.z,
+    ).toUpperCase();
     $("alive").textContent = g.alive.length + " / 31 ALIVE";
     $("ammo").textContent = g.ammo + " / " + g.reserve;
-    $<HTMLProgressElement>("hp-bar").value=Math.max(0,g.p.hp);
+    $<HTMLProgressElement>("hp-bar").value = Math.max(0, g.p.hp);
     $("vitals").textContent = "" + Math.max(0, g.p.hp);
     $("kills").textContent = String(g.kills);
     $("reloadState").textContent = g.loading
@@ -394,7 +443,6 @@ function frame(now: number) {
   }
   requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
 
 if (import.meta.env.DEV)
   Object.defineProperty(window, "shootrPractice", {
