@@ -1,5 +1,5 @@
 import * as T from "three";
-import { track, length, halfWidth } from "./track.ts";
+import { track, length, halfWidth, pit, pitLane } from "./track.ts";
 import type { Race } from "./model.ts";
 export const colors = [
   "#ec593c",
@@ -132,7 +132,14 @@ for (let side of [-1, 1]) {
   strip(side * 8.48, side * 9.15, 0.014, (i) =>
     Math.floor(i / 2) % 2 ? "#c85238" : "#dedac6",
   );
-  for (let s = 0; s < length; s += 4)
+  for (let s = 0; s < length; s += 4) {
+    const local = s > length / 2 ? s - length : s;
+    if (
+      side === 1 &&
+      ((local >= pit.entry - 2 && local <= pit.split + 2) ||
+        (local >= pit.merge - 2 && local <= pit.exit + 2))
+    )
+      continue;
     roadside(
       s,
       side * 10.6,
@@ -141,6 +148,7 @@ for (let side of [-1, 1]) {
       4.2,
       Math.floor(s / 12) % 2 ? "#838e83" : "#d7d5bc",
     );
+  }
 }
 for (let i = 0; i < 20; i++) {
   const s = -3 - i * 3.65,
@@ -219,6 +227,15 @@ for (let s = -72; s <= 68; s += 7) {
   roadside(s, -26, 0.45, 10, 0.45, "#434f4e");
   roadside(s, -21, 13, 0.55, 7.1, "#50686a", 10);
 }
+// Dashed guide and service box along the garage side of the straight.
+for (let s = pit.entry; s <= pit.exit; s += 1) {
+  const lane = pitLane(s, 5);
+  roadside(s, lane, 4.1, 0.04, 1.15, "#525f61");
+  roadside(s, lane + 1.93, 0.13, 0.07, 1.15, "#e8cc78");
+  if (s % 5 === 0) roadside(s, lane, 0.18, 0.08, 1.5, "#ebcb66");
+}
+for (const s of [pit.box - 3, pit.box + 3])
+  roadside(s, pit.lane, 3.8, 0.09, 0.25, "#ffce65");
 // Pit garages with number bays and alternating open shutters.
 for (let i = 0; i < 11; i++) {
   const s = -65 + i * 6.8;

@@ -69,3 +69,49 @@ test("a full AI-driven player race reaches a stable three-lap result", () => {
     "m",
   );
 });
+test("a requested pit visit stops in the marked box, repairs and rejoins", () => {
+  for (const damage of [15, 85]) {
+    const race = new Race(2);
+    race.lights = 0;
+    Object.assign(race.player, {
+      s: length - 108.1,
+      lane: 2,
+      damage,
+      pitRequested: true,
+      v: 40,
+    });
+    const car = race.player;
+    for (let i = 0; i < 600 && !car.serviceLeft; i++) race.step(coast);
+    assert.equal(car.lane, 13);
+    assert.equal(car.s, length - 32);
+    assert.equal(car.v, 0);
+    assert.equal(car.serviceLeft, 1 + damage / 10);
+    race.paused = true;
+    race.step(coast);
+    assert.equal(car.serviceLeft, 1 + damage / 10);
+    race.paused = false;
+    for (let i = 0; i < 1500 && car.pitOrigin !== null; i++) race.step(coast);
+    assert.equal(car.damage, 0);
+    assert.equal(car.pitOrigin, null);
+    assert.ok(car.s > length && car.s < 2 * length);
+    assert.equal(car.pitRequested, false);
+    assert.equal(race.done, false);
+  }
+});
+test("impact damage scales with closing speed and the selected lap sets the finish", () => {
+  const hit = (delta: number) => {
+    const r = new Race(1);
+    const [rear, front] = r.cars;
+    Object.assign(rear, { lane: 0, s: 200, v: 20 + delta });
+    Object.assign(front, { lane: 0, s: 204, v: 20 });
+    r.contact(rear, front);
+    return rear.damage;
+  };
+  assert.equal(hit(0), 0);
+  assert.ok(hit(30) > hit(8) && hit(8) > 0);
+  const race = new Race(1);
+  race.lights = 0;
+  Object.assign(race.player, { s: length - 0.1, v: 40 });
+  race.step(coast);
+  assert.equal(race.done, true);
+});

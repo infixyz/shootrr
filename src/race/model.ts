@@ -1,4 +1,4 @@
-import { track, length, halfWidth } from "./track.ts";
+import { track, length, halfWidth, pit, pitLane } from "./track.ts";
 export const dt = 1 / 60,
   laps = 3,
   boostTime = 2.4,
@@ -18,6 +18,13 @@ export type Car = {
   charge: number;
   boostLeft: number;
   impact: number;
+  damage: number;
+  steering: number;
+  pitRequested: boolean;
+  pitOrigin: number | null;
+  entryLane: number;
+  serviceLeft: number;
+  serviced: boolean;
   skid: number;
   finish: number;
   lastLap: number;
@@ -26,13 +33,36 @@ export type Car = {
 };
 const clamp = (v: number, min: number, max: number) =>
   Math.max(min, Math.min(max, v));
+function steeringRange(speed: number) {
+  return 0.49 / (1 + speed / 62);
+}
+function cornerDrift(curvature: number, speed: number) {
+  const demand = curvature * speed * speed;
+  return (
+    -Math.sign(demand) *
+    Math.min(
+      0.75,
+      Math.abs(demand) * 0.0028 + Math.max(0, Math.abs(demand) - 42) * 0.013,
+    )
+  );
+}
+function damageFromImpact(car: Car, closingSpeed: number) {
+  car.damage = Math.min(
+    100,
+    car.damage + Math.max(0, closingSpeed - 1.5) ** 1.4 * 0.39,
+  );
+}
 export class Race {
   cars: Car[] = [];
   time = 0;
   lights = 3;
   paused = false;
   done = false;
-  constructor() {
+  laps: number;
+  constructor(lapCount = laps) {
+    this.laps = Number.isFinite(lapCount)
+      ? clamp(Math.round(lapCount), 1, 99)
+      : laps;
     for (let i = 0; i < 20; i++)
       this.cars.push({
         id: i,
@@ -43,6 +73,13 @@ export class Race {
         charge: 1,
         boostLeft: 0,
         impact: 0,
+        damage: 0,
+        steering: 0,
+        pitRequested: false,
+        pitOrigin: null,
+        entryLane: 0,
+        serviceLeft: 0,
+        serviced: false,
         skid: 0,
         finish: 0,
         lastLap: 0,
@@ -55,7 +92,9 @@ export class Race {
   }
   get order() {
     return [...this.cars].sort((a, b) =>
-      a.finish && b.finish ? a.finish - b.finish : b.s - a.s,
+      a.finish || b.finish
+        ? (a.finish || Infinity) - (b.finish || Infinity)
+        : b.s - a.s,
     );
   }
   ai(c: Car): Drive {
@@ -76,20 +115,32 @@ export class Race {
       }
     }
     target = clamp(target, -5.4, 5.4);
-    const limit =
-      Math.min(65, Math.sqrt(19 / Math.max(0.001, Math.abs(bend)))) *
-      (0.95 + 0.05 * Math.sin(c.id * 12.7));
+    // Brake for the tightest upcoming radius at the last safe braking distance.
+    let limit = 81;
+    for (const distance of [0, 9, 20, 35, 55, 80]) {
+      const k = Math.abs(track(c.s + distance).k);
+      limit = Math.min(
+        limit,
+        Math.sqrt(42 / Math.max(0.001, k) + 2 * 29 * distance),
+      );
+    }
+    const desiredAngle = clamp(
+      (target - c.lane) / Math.max(7, c.v * 0.36),
+      -0.4,
+      0.4,
+    );
     return {
-      gas: c.v < limit + 1,
-      brake: c.v > limit + 2 || brakeForCar,
+      gas: !brakeForCar && c.v < limit + 0.8,
+      brake: c.v > limit + 1.4 || brakeForCar,
       steer: clamp(
-        (here.k * c.v + (target - c.lane) * 0.12 - c.angle * 2.7) / 1.05,
+        (desiredAngle - cornerDrift(here.k, c.v)) / steeringRange(c.v),
         -1,
         1,
       ),
-      boost: c.v > 28 && Math.abs(ahead.k) < 0.005 && Math.abs(here.k) < 0.005,
+      boost: c.v > 18 && limit > c.v + 9 && !brakeForCar,
     };
   }
+
   step(input: Drive) {
     if (this.done || this.paused) return;
     if (this.lights > 0) {
@@ -99,60 +150,100 @@ export class Race {
     this.time += dt;
     for (const c of this.cars) {
       if (c.finish) continue;
+      if (c !== this.player && c.damage >= 48) c.pitRequested = true;
+      if (c.pitOrigin !== null && c.serviceLeft > 0) {
+        const used = Math.min(dt, c.serviceLeft);
+        c.serviceLeft -= used;
+        c.damage = Math.max(0, c.damage - used * 10);
+        if (!c.serviceLeft) c.damage = 0;
+        continue;
+      }
       const cmd = c === this.player ? input : this.ai(c),
         p = track(c.s);
       c.skid = Math.max(0, c.skid - dt);
       c.impact = Math.max(0, c.impact - dt);
-      if (cmd.boost && c.charge >= 1 && c.boostLeft === 0) {
+      if (
+        c.pitOrigin === null &&
+        cmd.boost &&
+        c.charge >= 1 &&
+        c.boostLeft === 0
+      ) {
         c.boostLeft = boostTime;
         c.charge = 0;
       }
       const boosting = c.boostLeft > 0;
       if (boosting) c.boostLeft = Math.max(0, c.boostLeft - dt);
       else c.charge = Math.min(1, c.charge + dt / recharge);
-      const speedLimit = boosting ? 81 : 65;
-      c.v = clamp(
-        c.v +
-          dt *
-            ((cmd.gas ? 17 : 0) +
-              (boosting ? 15 : 0) -
-              (cmd.brake ? 33 : 0) -
-              1.2 -
-              0.0035 * c.v * c.v -
-              4 * p.slope),
-        0,
-        Math.max(speedLimit, c.v - 8 * dt),
-      );
-      const rate = Math.min(1, c.v / 7) * 1.05;
-      c.angle = clamp(
-        c.angle +
-          dt *
-            (cmd.steer * rate * (c.skid > 0 ? 0.35 : 1) -
-              p.k * c.v -
-              c.angle * 1.8),
-        -0.74,
-        0.74,
-      );
-      c.lane += Math.sin(c.angle) * c.v * dt;
-      if (Math.abs(c.lane) > halfWidth + 0.65) {
-        c.lane = Math.sign(c.lane) * (halfWidth + 0.65);
-        if (c.impact <= 0) {
-          if (c.v * Math.abs(Math.sin(c.angle)) > 10) c.skid = 0.85;
-          c.v *= 1 - Math.min(0.48, Math.abs(c.angle) * 0.8);
-        }
-        c.angle *= -0.35;
-        c.impact = 0.32;
-      }
-      if (Math.abs(c.lane) > halfWidth - 0.7) c.v = Math.max(0, c.v - 5 * dt);
+      const condition = 1 - c.damage * 0.0025;
+      const speedLimit = (boosting ? 81 : 65) * condition;
+      if (c.pitOrigin === null)
+        c.v = clamp(
+          c.v +
+            dt *
+              ((cmd.gas ? 17 * condition : 0) +
+                (boosting ? 15 : 0) -
+                (cmd.brake ? 33 : 0) -
+                1.2 -
+                0.0035 * c.v * c.v -
+                4 * p.slope),
+          0,
+          Math.max(speedLimit, c.v - 8 * dt),
+        );
       const last = c.s;
-      c.s += (Math.cos(c.angle) * c.v * dt) / Math.max(0.7, 1 - c.lane * p.k);
+      if (c.pitOrigin !== null) {
+        // Assisted transit through the marked lane, with a stop in the service box.
+
+        c.v += clamp(pit.speed - c.v, -38 * dt, 14 * dt);
+        c.s += c.v * dt;
+        if (!c.serviced && c.s >= c.pitOrigin + pit.box) {
+          c.s = c.pitOrigin + pit.box;
+          c.v = 0;
+          c.serviced = true;
+          c.serviceLeft = 1 + c.damage / 10;
+        }
+        const nextLane = pitLane(c.s - c.pitOrigin, c.entryLane);
+        c.angle = Math.atan2(nextLane - c.lane, Math.max(0.01, c.s - last));
+        c.lane = nextLane;
+        if (c.s - c.pitOrigin >= pit.exit) {
+          c.pitOrigin = null;
+          c.pitRequested = false;
+        }
+      } else {
+        const response = cmd.steer ? 6.8 : 10;
+        c.steering += (cmd.steer - c.steering) * (1 - Math.exp(-response * dt));
+        const desired = c.steering * steeringRange(c.v) + cornerDrift(p.k, c.v);
+        c.angle +=
+          (desired - c.angle) * (1 - Math.exp(-(c.skid > 0 ? 2 : 8) * dt));
+        c.lane += Math.sin(c.angle) * c.v * dt;
+        if (Math.abs(c.lane) > halfWidth + 0.65) {
+          c.lane = Math.sign(c.lane) * (halfWidth + 0.65);
+          const normalSpeed = c.v * Math.abs(Math.sin(c.angle));
+          if (c.impact <= 0) {
+            damageFromImpact(c, normalSpeed);
+            if (normalSpeed > 10) c.skid = 0.85;
+            c.v *= 1 - Math.min(0.48, Math.abs(c.angle) * 0.8);
+          }
+          c.angle *= -0.35;
+          c.impact = 0.32;
+        }
+        if (Math.abs(c.lane) > halfWidth - 0.7)
+          c.v = Math.max(0, c.v - 18 * dt);
+        c.s += (Math.cos(c.angle) * c.v * dt) / Math.max(0.7, 1 - c.lane * p.k);
+        const line = Math.ceil((last - pit.entry) / length) * length;
+        if (c.pitRequested && c.s >= line + pit.entry) {
+          c.pitOrigin = line;
+          c.entryLane = c.lane;
+          c.serviced = false;
+          c.boostLeft = 0;
+        }
+      }
       if (Math.floor(c.s / length) > Math.floor(last / length)) {
         if (last >= 0) {
           c.lastLap = this.time - c.lapStart;
           c.best = Math.min(c.best, c.lastLap);
         }
         c.lapStart = this.time;
-        if (c.s >= laps * length) c.finish = this.time;
+        if (c.s >= this.laps * length) c.finish = this.time;
       }
     }
     for (let i = 0; i < 20; i++)
@@ -160,8 +251,10 @@ export class Race {
     this.done = this.player.finish > 0;
   }
   contact(a: Car, b: Car) {
-    if (a.finish || b.finish) return;
-    const ds = ((b.s - a.s + length * 4.5) % length) - length / 2,
+    if (a.finish || b.finish || a.pitOrigin !== null || b.pitOrigin !== null)
+      return;
+    const ds =
+        ((((b.s - a.s + length / 2) % length) + length) % length) - length / 2,
       dl = b.lane - a.lane;
     const lateral = 1.98 - Math.abs(dl),
       longitudinal = 4.45 - Math.abs(ds);
@@ -172,6 +265,10 @@ export class Race {
         rear = front === b ? a : b;
       rear.s -= longitudinal + 0.01;
       const diff = Math.max(0, rear.v - front.v);
+      if (fresh) {
+        damageFromImpact(rear, diff);
+        damageFromImpact(front, diff * 0.82);
+      }
       if (fresh && diff > 12) {
         rear.skid = 0.8;
         front.skid = 0.45;
@@ -192,6 +289,12 @@ export class Race {
         halfWidth + 0.65,
       );
       if (fresh) {
+        const normalSpeed = Math.max(
+          0,
+          dir * (a.v * Math.sin(a.angle) - b.v * Math.sin(b.angle)),
+        );
+        damageFromImpact(a, normalSpeed);
+        damageFromImpact(b, normalSpeed);
         a.angle -= dir * 0.07;
         b.angle += dir * 0.07;
         a.v *= 0.95;

@@ -70,3 +70,28 @@ export function track(s: number, lane = 0) {
     k: a.k + (b.k - a.k) * f,
   };
 }
+
+// Distances are relative to the start line on the garage straight.
+export const pit = {
+  entry: -108,
+  split: -76,
+  box: -32,
+  merge: 28,
+  exit: 58,
+  lane: 13,
+  speed: 18,
+};
+export function pitLane(s: number, entryLane: number) {
+  const blend = (t: number) => {
+    t = Math.max(0, Math.min(1, t));
+    return t * t * (3 - 2 * t);
+  };
+  if (s < pit.split)
+    return (
+      entryLane +
+      (pit.lane - entryLane) * blend((s - pit.entry) / (pit.split - pit.entry))
+    );
+  return (
+    pit.lane + (5 - pit.lane) * blend((s - pit.merge) / (pit.exit - pit.merge))
+  );
+}

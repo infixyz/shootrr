@@ -14,7 +14,11 @@
       <main>
         <small>OPEN-WHEEL RACING</small>
         <h1>QUARRY<br />GRAND PRIX<span>.</span></h1>
-        <p>20 drivers. Three laps. One spec car.</p>
+        <p>20 drivers. One spec car.</p>
+        <label class="lap-choice"
+          >Race laps
+          <input id="laps" type="number" value="3" min="1" max="99" required
+        /></label>
         <button id="start">▶ &nbsp; Race now</button
         ><button id="help">Controls</button>
       </main>
@@ -33,11 +37,13 @@
         ></canvas
         ><small id="timer"></small>
       </div>
+      <div class="edge-warning" aria-hidden="true"></div>
       <div id="signal"></div>
       <div class="telemetry">
         <strong id="speed"></strong> <small>KM/H</small>
         <div class="charge"><i id="meter"></i></div>
-        <small id="energy"></small>
+        <small id="energy"></small><small id="condition"></small
+        ><small id="pit-status"></small>
       </div>
       <div class="racekeys">
         WASD / ARROWS · DRIVE &nbsp; SHIFT · BOOST &nbsp; ESC · PAUSE

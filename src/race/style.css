@@ -193,3 +193,68 @@ dialog button {
     font-size: 32px;
   }
 }
+.lap-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 18px;
+  font:
+    14px "Space Mono",
+    monospace;
+}
+.lap-choice input {
+  width: 4.5em;
+  padding: 6px;
+  font: inherit;
+  color: #fff6e6;
+  background: #26352f;
+  border: 1px solid #88938a;
+  border-radius: 3px;
+}
+#condition,
+#pit-status {
+  display: block;
+  margin-top: 6px;
+}
+#pit-status {
+  color: #ffce87;
+}
+.edge-warning {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: none;
+  background:
+    linear-gradient(
+      to right,
+      #ef1d21,
+      transparent 10%,
+      transparent 90%,
+      #ef1d21
+    ),
+    linear-gradient(
+      to bottom,
+      #ef1d21,
+      transparent 10%,
+      transparent 90%,
+      #ef1d21
+    );
+}
+.critical .edge-warning {
+  display: block;
+  animation: critical-pulse 1.25s ease-in-out infinite alternate;
+}
+@keyframes critical-pulse {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 0.72;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .critical .edge-warning {
+    animation: none;
+    opacity: 0.48;
+  }
+}

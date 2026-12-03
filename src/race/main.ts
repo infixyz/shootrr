@@ -1,5 +1,5 @@
 import "./style.css";
-import { Race, dt, laps } from "./model.ts";
+import { Race, dt } from "./model.ts";
 import { length, track } from "./track.ts";
 import { draw, colors } from "./view.ts";
 const $ = (id: string) => document.getElementById(id)!;
@@ -54,7 +54,9 @@ function sheet(title: string, detail: string, actions: [string, string][]) {
   if (!dialog.open) dialog.showModal();
 }
 function start() {
-  race = new Race();
+  race = new Race(Number(($("laps") as HTMLInputElement).value));
+  lastImpact = 0;
+  $("dash").classList.remove("critical");
   running = true;
   keys.clear();
   acc = 0;
@@ -84,13 +86,14 @@ function resume() {
 document.addEventListener("click", (e) => {
   switch ((e.target as HTMLElement).closest("button")?.id) {
     case "start":
+      if (!($("laps") as HTMLInputElement).reportValidity()) break;
     case "restart":
       start();
       break;
     case "help":
       sheet(
         "Controls",
-        "W / ↑   Accelerate\nS / ↓   Brake\nA D / ← →   Steer\nShift or Space   Boost when charged\nEsc   Pause",
+        "W / ↑   Accelerate\nS / ↓   Brake\nA D / ← →   Steer\nShift or Space   Boost when charged\nP   Request or cancel a pit stop on the next approach\nEsc   Pause",
         [["back", "Back"]],
       );
       break;
@@ -115,6 +118,8 @@ document.addEventListener("keydown", (e) => {
   }
   if (running && !dialog.open) {
     e.preventDefault();
+    if (e.code === "KeyP" && !e.repeat && race.player.pitOrigin === null)
+      race.player.pitRequested = !race.player.pitRequested;
     keys.add(e.code);
   }
 });
@@ -159,9 +164,9 @@ function frame(now: number) {
     $("place").textContent = pos + " / 20";
     $("lap").textContent =
       "LAP " +
-      Math.max(1, Math.min(laps, Math.floor(c.s / length) + 1)) +
+      Math.max(1, Math.min(race.laps, Math.floor(c.s / length) + 1)) +
       " / " +
-      laps;
+      race.laps;
     $("speed").textContent = String(Math.round(c.v * 3.6));
     $("timer").textContent = clock(race.time);
     $("energy").textContent =
@@ -177,11 +182,17 @@ function frame(now: number) {
         ? String(Math.ceil(race.lights))
         : race.time < 1
           ? "GO"
-          : c.skid > 0.1
-            ? "SKID"
-            : c.impact > 0.12
-              ? "CONTACT"
-              : "";
+          : "";
+    $("condition").textContent = "DAMAGE " + c.damage.toFixed(1) + "%";
+    $("pit-status").textContent =
+      c.serviceLeft > 0
+        ? "REPAIR · " + c.serviceLeft.toFixed(1) + "s"
+        : c.pitOrigin !== null
+          ? "PIT LIMITER"
+          : c.pitRequested
+            ? "PIT REQUESTED · P TO CANCEL"
+            : "P · REQUEST PIT";
+    $("dash").classList.toggle("critical", c.damage > 80);
     if (engine && audio && gain) {
       engine.frequency.setTargetAtTime(
         45 + (c.v % 14) * 4 + c.v * 0.68 + (c.boostLeft ? 24 : 0),

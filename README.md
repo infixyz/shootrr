@@ -14,7 +14,7 @@ Open the address printed by Vite and select a game. SHOOTR captures the mouse wh
 
 ## RACRR · Quarry Grand Prix
 
-Race three laps against 19 computer drivers in equal open-wheel cars. Use W or Up to accelerate, S or Down to brake, and A/D or Left/Right to steer. Press Shift or Space for a 2.4-second boost. It takes 11 seconds to recharge once the burst ends. Esc pauses the race. Rubbing wheels, rear-ending a rival, or hitting the wall costs speed and can send you sideways.
+Choose 1–99 laps and race 19 computer drivers in equal open-wheel cars. Steering eases in on a keypress and unwinds on release. Slow down before tight bends to keep grip. Use W or Up to accelerate, S or Down to brake, and A/D or Left/Right to steer. Press Shift or Space for a 2.4-second boost. It takes 11 seconds to recharge once the burst ends. Esc pauses the race. Impacts cause damage according to the closing speed into the other car or barrier. Damage cuts acceleration and top speed. Below 20% health, the outer edges pulse red. Press P to request or cancel a pit stop. On the next approach to the garage straight, the car enters the marked pit lane automatically, stops in its box, and rejoins the circuit. Service takes one second plus one second per 10% damage.
 
 The race tests exercise the starting grid, lights, pause, boost recharge, car contact and race classification. Browser checks exercised both launcher routes, driving, boosting, pausing, finishing and restarting.
 
