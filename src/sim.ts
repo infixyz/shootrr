@@ -32,7 +32,20 @@ export function clear(
   max: number,
 ) {
   let near = max;
+  const endX = x + dx * max,
+    endZ = z + dz * max;
+  const left = Math.min(x, endX),
+    right = Math.max(x, endX),
+    back = Math.min(z, endZ),
+    front = Math.max(z, endZ);
   for (const b of solids) {
+    if (
+      b.x + b.w / 2 < left ||
+      b.x - b.w / 2 > right ||
+      b.z + b.d / 2 < back ||
+      b.z - b.d / 2 > front
+    )
+      continue;
     let a = 0,
       e = near;
     for (const [p, v, c, r] of [
@@ -55,7 +68,11 @@ export function clear(
     if (e >= a) near = a;
   } // Sample stepped ground only where the ray enters an elevated district.
   if (
-    (gate || z > 22 || z + dz * near > 22 || Math.max(x, x + dx * near) > 17) &&
+    (gate ||
+      Math.min(x, x + dx * near) < -39 ||
+      z > 22 ||
+      z + dz * near > 22 ||
+      Math.max(x, x + dx * near) > 17) &&
     near > 0
   ) {
     for (let t = 0.35; t < near; t += 0.45)
@@ -175,9 +192,7 @@ export class Game {
     const spawnZ = gate ? 76 : 40;
     for (let i = 0; i <= count; i++) {
       let n =
-          nodes[
-            (gate ? Math.floor((i * nodes.length) / 31) : i * 7) % nodes.length
-          ],
+          nodes[Math.floor((i * nodes.length) / (count + 1)) % nodes.length],
         x = i ? n[0] + Math.random() * 3 - 1.5 : 0,
         z = i ? n[1] + Math.random() * 3 - 1.5 : spawnZ;
       if (i) {
@@ -202,8 +217,7 @@ export class Game {
         hp: 100,
         yaw: 0,
         wait: 0.8 + Math.random() * 2,
-        goal:
-          (gate ? Math.floor((i * nodes.length) / 31) : i * 7) % nodes.length,
+        goal: Math.floor((i * nodes.length) / (count + 1)) % nodes.length,
         target: -1,
         stuck: 0,
         route: [],

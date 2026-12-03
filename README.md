@@ -37,6 +37,6 @@ The 60 Hz simulation, bot decisions, Survival rules, map data and renderer live 
 
 ## Map selection and combat
 
-Choose **Copperfall Quarry** or **Saffron Gate** in the map picker before entering a match. Saffron Gate has roughly three times the quarry’s playable footprint. Its bazaar, baths, freight sheds, square, customs canopy and raised aqueduct are connected by open streets and sheltered side passages. The teal ammo chest near Lantern Square gives two magazines once per round. Opening it rings a bell that nearby idle bots investigate.
+Choose **Copperfall Quarry** or **Saffron Gate** in the map picker before entering a match. Copperfall spans 216 × 216 world units. Long Haul and the raised Short Gallery converge at the western roasting yard. Mid Gates connect the plant to North Exchange, while a side exit links the eastern drainage adit to mid. Saffron Gate’s bazaar, baths, freight sheds, square, customs canopy and raised aqueduct are connected by open streets and sheltered side passages. The teal ammo chest near Lantern Square gives two magazines once per round. Opening it rings a bell that nearby idle bots investigate.
 
 The upper-right HUD shows health, eliminations, magazine rounds and reserve rounds. Press **R** to transfer reserve rounds into the magazine. Head and helmet hits kill at full health. Torso hits deal 38 damage, arms 24 and legs 20. Low cover leaves exposed parts vulnerable. A jump clears taller ledges within reach, and crate tops support both players and bots.

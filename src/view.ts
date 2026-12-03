@@ -13,7 +13,7 @@ renderer.shadowMap.needsUpdate = true;
 document.querySelector("#world")!.append(renderer.domElement);
 const scene = new H.Scene();
 scene.background = new H.Color("#d4cbb6");
-scene.fog = new H.FogExp2("#c8bb9f", 0.008);
+scene.fog = new H.FogExp2("#c8bb9f", gate ? 0.008 : 0.005);
 export const camera = new H.PerspectiveCamera(63, 1, 0.05, 330);
 scene.add(camera);
 function resize() {
@@ -52,6 +52,17 @@ Object.assign(sun.shadow.camera, {
 });
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.normalBias = 0.06;
+if (!gate) {
+  sun.position.set(-86, 136, 67);
+  Object.assign(sun.shadow.camera, {
+    left: -150,
+    right: 150,
+    top: 145,
+    bottom: -145,
+    far: 340,
+  });
+  sun.shadow.camera.updateProjectionMatrix();
+}
 scene.add(sun);
 const cube = new H.BoxGeometry(),
   mat = new H.MeshStandardMaterial({ roughness: 1 });
@@ -130,6 +141,13 @@ function sign(
 if (!gate) sign("FURNACE 01", 8, 1.6, -17, 6.4, -8.95, "#332f29", "#f7d8a2");
 if (!gate) sign("PUMP 02", 6, 1.2, 24.5, 7.4, 1.02, "#314e55", "#ece8d1");
 if (!gate) sign("REPAIR", 5, 1.2, -34, 5.3, 13.52, "#404940", "#e8d5ab");
+if (!gate) {
+  sign("LONG HAUL", 9, 1.15, -76, 6.1, -9.58, "#995c38", "#ffdfa1");
+  sign("MID GATES", 10, 1.15, 2, 6.1, -43.58, "#664334", "#ffeac6");
+  sign("EAST ADIT", 11, 1.15, 71, 6.1, 2.42, "#32555b", "#e1f4df");
+  sign("ROASTING", 8, 1.7, -84, 8, -83.96, "#6d3d2b", "#f3c184");
+  sign("SETTLING", 8, 1.7, 77, 7, -86.96, "#35545a", "#d1e4dd");
+}
 const timer = gate
   ? () => {}
   : sign("00:30", 5.6, 2, 3, 12.9, 3.47, "#302e24", "#ffc654");
@@ -200,8 +218,8 @@ export function overview() {
     camera.lookAt(-8, 6, -8);
     return;
   }
-  camera.position.set(16, 23, 44);
-  camera.lookAt(-2, 6, -7);
+  camera.position.set(42, 40, 76);
+  camera.lookAt(-4, 5, -21);
 }
 const nativeRatio = Math.min(devicePixelRatio, 1.5);
 let lastDraw = 0,

@@ -1,4 +1,5 @@
-import { gateNodes, gateLinks, cityRoute } from "./gate.ts";
+import { findRoute } from "./routes.ts";
+import { gateNodes, gateLinks } from "./gate.ts";
 import { gate, floor, tuning as T } from "./map.ts";
 import { clear, move, support, type Actor, type Game } from "./sim.ts";
 export const nodes = gate
@@ -23,7 +24,7 @@ export const nodes = gate
       [23, -8],
       [33, -12],
     ];
-const links = gate
+export const links = gate
   ? gateLinks
   : [
       [1],
@@ -45,6 +46,102 @@ const links = gate
       [2, 4, 17],
       [6, 7, 16],
     ];
+// Polylines meet at shared coordinates so bots can rotate between the yards.
+if (!gate) {
+  function lane(points: number[][]) {
+    let prev = -1;
+    for (const [x, z] of points) {
+      let id = nodes.findIndex((n) => n[0] === x && n[1] === z);
+      if (id < 0) {
+        id = nodes.push([x, z]) - 1;
+        links.push([]);
+      }
+      if (prev >= 0 && !links[prev].includes(id)) {
+        links[prev].push(id);
+        links[id].push(prev);
+      }
+      prev = id;
+    }
+  }
+  lane([
+    [-36, 17],
+    [-52, 17],
+    [-76, 17],
+    [-76, -5],
+    [-76, -36],
+    [-76, -58],
+    [-78, -76],
+    [-76, -82],
+    [-60, -82],
+    [-46, -84],
+    [-24, -78],
+    [2, -77],
+    [30, -77],
+    [50, -73],
+    [71, -76],
+    [74, -80],
+    [92, -80],
+  ]);
+  lane([
+    [-38, 0],
+    [-46, 0],
+    [-46, -17],
+    [-46, -40],
+    [-46, -62],
+    [-46, -84],
+  ]);
+  lane([
+    [3, -7],
+    [0, -18],
+    [0, -33],
+    [2, -42],
+    [2, -55],
+    [2, -65],
+    [2, -77],
+  ]);
+  lane([
+    [12, -32],
+    [14, -40],
+    [42, -39],
+    [58, -39],
+    [71, -36],
+    [71, -54],
+    [71, -68],
+    [71, -76],
+  ]);
+  lane([
+    [33, 18],
+    [52, 18],
+    [70, 12],
+    [71, -5],
+    [71, -21],
+    [71, -36],
+  ]);
+  lane([
+    [-76, 17],
+    [-74, 39],
+    [-72, 64],
+    [-52, 77],
+    [-28, 67],
+    [0, 56],
+    [26, 60],
+    [37, 76],
+    [54, 76],
+    [77, 67],
+    [77, 40],
+    [70, 12],
+  ]);
+  lane([
+    [0, 56],
+    [0, 39],
+  ]);
+
+  lane([
+    [39, -30],
+    [38, -39],
+    [42, -39],
+  ]);
+}
 export function nearestNode(x: number, z: number) {
   return nodes.reduce(
     (best, n, i) =>
@@ -57,10 +154,8 @@ export function nearestNode(x: number, z: number) {
 }
 export function investigate(a: Actor, x: number, z: number) {
   const goal = nearestNode(x, z);
-  if (gate) {
-    a.goal = nearestNode(a.x, a.z);
-    a.route = cityRoute(a.goal, goal);
-  } else a.goal = goal;
+  a.goal = nearestNode(a.x, a.z);
+  a.route = findRoute(links, a.goal, goal);
 }
 function visiblePoint(a: Actor, b: Actor) {
   const c = Math.cos(b.yaw),
@@ -125,11 +220,11 @@ export function updateBot(this: Game, a: Actor) {
     dz = n[1] - a.z,
     d = Math.hypot(dx, dz);
   if (d < 1 || a.stuck > 1) {
-    if (gate && this.reveal && !a.route.length) {
+    if (this.reveal && !a.route.length) {
       const other = this.actors.find((b) => b !== a && b.hp > 0);
       if (other) investigate(a, other.x, other.z);
     }
-    if (gate && a.route.length && a.stuck <= 1) {
+    if (a.route.length && a.stuck <= 1) {
       a.goal = a.route.shift()!;
       return;
     }
@@ -140,19 +235,6 @@ export function updateBot(this: Game, a: Actor) {
       return;
     }
     a.goal = options[Math.floor(Math.random() * options.length)];
-    if (!gate && this.reveal) {
-      let other = this.actors.find((b) => b !== a && b.hp > 0);
-      if (other) {
-        a.goal = options.reduce(
-          (best, i) =>
-            Math.hypot(nodes[i][0] - other.x, nodes[i][1] - other.z) <
-            Math.hypot(nodes[best][0] - other.x, nodes[best][1] - other.z)
-              ? i
-              : best,
-          options[0],
-        );
-      }
-    }
     if (this.warned && !this.dropped && a.goal === 3) a.goal = 14;
     a.stuck = 0;
     return;

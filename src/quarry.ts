@@ -1,5 +1,5 @@
 export const tuning = {
-  limit: 48,
+  limit: 108,
   dt: 1 / 60,
   speed: 6.2,
   gravity: 23,
@@ -46,6 +46,8 @@ const stone = [
 ];
 const pick = (a: string[]) => a[Math.floor(rand() * a.length)];
 export function floor(x: number, z: number) {
+  if (x >= -52 && x <= -40 && z < 0 && z > -84)
+    return Math.min(6, Math.floor(Math.min(-z, 84 + z) * 2) * 0.25);
   if (z >= 22) return Math.min(12, Math.floor((z - 22) * 2) * 0.375);
   if (x > 17 && x < 32 && z > -9.5 && z < 17) {
     if (z > 11 && z < 13) return 0;
@@ -53,10 +55,10 @@ export function floor(x: number, z: number) {
   }
   return 0;
 }
-box(0, -1, 0, 145, 2, 145, "#ac9476");
+box(0, -1, 0, 224, 2, 224, "#ac9476");
 for (let i = 0; i < 32; i++)
-  box(0, i * 0.375 + 0.1875, 22 + i * 0.5 + 0.25, 99, 0.375, 0.5, pick(stone));
-box(0, 6, 46, 99, 12, 16, "#a28a70");
+  box(0, i * 0.375 + 0.1875, 22 + i * 0.5 + 0.25, 216, 0.375, 0.5, pick(stone));
+box(0, 6, 73, 216, 12, 70, "#a28a70");
 for (let i = 0; i < 44; i++) {
   let z = 16.75 - i * 0.5;
   if (z > 11 && z < 13) continue;
@@ -78,7 +80,7 @@ function pine(x: number, y: number, z: number, h: number) {
 }
 for (let layer = 0; layer < 3; layer++)
   for (let x = -145; x <= 145; x += 3.8) {
-    let z = -49 - layer * 22;
+    let z = -116 - layer * 17;
     let h =
       8 +
       layer * 4 +
@@ -87,16 +89,25 @@ for (let layer = 0; layer < 3; layer++)
       rand() * 3;
     for (let k = 0; k < 4; k++) {
       let y = (h * (k + 1)) / 4;
-      box(x, y / 2, z - k * 3, 4.1, y, 10, pick(stone), Math.abs(x)<52 && z-k*3+5> -49);
+      box(
+        x,
+        y / 2,
+        z - k * 3,
+        4.1,
+        y,
+        10,
+        pick(stone),
+        Math.abs(x) < 52 && z - k * 3 + 5 > -49,
+      );
     }
     for (let k = 0; k < 3; k++)
       pine(x + rand() * 3, h, z - 9 + rand() * 4, 3 + rand() * 6);
   }
 for (let side of [-1, 1])
-  for (let z = -45; z < 51; z += 3) {
+  for (let z = -108; z < 110; z += 3) {
     let h = 9 + Math.sin(z * 0.11) * 4 + rand() * 3;
-    box(side * 55, h / 2, z, 12, h, 3.5, pick(stone));
-    pine(side * (53 + rand() * 4), h, z, 4 + rand() * 6);
+    box(side * 114, h / 2, z, 12, h, 3.5, pick(stone));
+    pine(side * (114 + rand() * 4), h, z, 4 + rand() * 6);
   }
 for (let i = 0; i < 2000; i++) {
   let x = rand() * 94 - 47,
@@ -283,8 +294,216 @@ for (let i = 0; i < 26; i++) {
     "#7b7667",
   );
 }
+// The old plant is the junction of three cuts through the mountain.
+const ore = "#ab7051",
+  shale = "#786957",
+  chalk = "#c6a98a",
+  steel = "#495751";
+function bench(x: number, z: number, w: number, d: number, h: number) {
+  const base = floor(x, z);
+  wall(x, base + h / 2, z, w, h, d, shale);
+  wall(x, base + h + 1.2, z, w - 2, 2.4, d - 2, ore);
+  wall(x, base + h + 3, z, w - 4, 1.2, d - 4, chalk);
+  // Offset courses give the excavated face a broken silhouette at eye level.
+  for (let dz = -d / 2 + 2; dz < d / 2 - 1; dz += 3.8) {
+    const lift = 1 + rand() * 2,
+      depth = 0.6 + rand();
+    for (const side of [-1, 1]) {
+      wall(
+        x + (side * w) / 2,
+        base + h * 0.47,
+        z + dz,
+        depth,
+        h * 0.82,
+        3.5,
+        pick(stone),
+      );
+      box(
+        x + side * (w / 2 + 0.16),
+        base + h + lift * 0.25,
+        z + dz,
+        depth + 0.3,
+        0.35,
+        3.65,
+        "#bb9270",
+      );
+    }
+    box(
+      x + (rand() - 0.5) * (w - 4),
+      base + h + 3.85,
+      z + dz,
+      2 + rand() * 2,
+      1.1,
+      3.3,
+      pick(stone),
+    );
+  }
+  for (let dx = -w / 2 + 4; dx < w / 2 - 2; dx += 7) {
+    box(x + dx, base + h + 0.28, z + d / 2 - 0.85, 3, 0.36, 0.5, "#d0ab80");
+  }
+}
+function building(
+  x: number,
+  z: number,
+  w: number,
+  d: number,
+  h: number,
+  color: string,
+) {
+  const y = floor(x, z);
+  wall(x, y + h / 2, z, w, h, d, color);
+  wall(x, y + h + 0.25, z, w + 0.8, 0.5, d + 0.8, steel);
+  for (let dx = -w / 2 + 2; dx < w / 2 - 1; dx += 3) {
+    box(x + dx, y + h * 0.65, z + d / 2 + 0.05, 1.6, 1.55, 0.12, "#42514e");
+    box(x + dx, y + h * 0.65 - 0.83, z + d / 2 + 0.14, 1.9, 0.17, 0.38, chalk);
+  }
+}
+// Long haul doglegs around the western rock face to the roasting yard.
+bench(-62, -17, 13, 56, 8);
+bench(-94, -29, 17, 54, 5);
+bench(-61, -66, 13, 24, 6);
+building(-88, 7, 15, 16, 8, ore);
+building(-92, -87, 17, 13, 7, "#985440");
+for (const x of [-84, -72]) {
+  wall(x, 7, -88, 8, 14, 8, rust);
+  for (const y of [2, 8, 14]) wall(x, y, -88, 8.5, 0.45, 8.5, steel);
+  wall(x, 17, -88, 3.8, 6, 3.8, ore);
+  wall(x, 20, -88, 4.4, 0.6, 4.4, steel);
+}
+for (let z = -65; z < 19; z += 5) box(-77, 0.06, z, 0.23, 0.08, 2.7, "#e4c299");
+// Short gallery: two stair flights meet a high ledge overlooking long.
+for (let i = 0; i < 168; i++) {
+  const z = -0.25 - i * 0.5,
+    h = floor(-46, z);
+  if (h) box(-46, h / 2, z, 12, h, 0.5, chalk);
+}
+for (let z = -68; z <= -16; z += 4) {
+  wall(-51.8, 6.7, z, 0.2, 1.4, 0.2, steel);
+  if (z < -16) wall(-51.8, 7.35, z - 2, 0.16, 0.16, 4, steel);
+}
+// Mid doors split a fast crossing into an exposed gap and a side passage.
+bench(-20, -55, 28, 17, 8);
+bench(26, -55, 29, 17, 7);
+for (let x of [-4, 8]) {
+  wall(x, 3.8, -55, 6.5, 7.6, 1.7, "#805c42");
+  for (let y of [1.2, 4, 6.8]) wall(x, y, -54.08, 6.6, 0.27, 0.18, steel);
+}
+building(0, -90, 18, 13, 9, "#b69169");
+for (let z of [-81, -70])
+  for (let x of [-13, 13]) wall(x, 1.3, z, 4.8, 2.6, 3.4, "#99734d");
+// East adit: roofed passage with a side exit into the middle connector.
+for (const x of [63, 79])
+  for (const [z, d] of [
+    [-16, 32],
+    [-53, 22],
+  ]) {
+    wall(x, 3.3, z, 2, 6.6, d, shale);
+  }
+for (let z = -62; z <= 0; z += 2) {
+  wall(71, 7.1, z, 18, 1.15, 2.08, "#8b7761");
+  if ((z + 62) % 10 === 0) {
+    for (const x of [64.5, 77.5]) wall(x, 3.1, z, 0.65, 6.2, 0.8, steel);
+    wall(71, 6.25, z, 13.5, 0.6, 0.85, steel);
+    box(71, 5.87, z, 2.4, 0.16, 0.66, "#ffe294");
+  }
+}
+bench(49, -23, 18, 29, 9);
+bench(92, -37, 16, 58, 8);
+building(53, -85, 17, 14, 8, "#48747a");
+for (let x of [77, 90]) {
+  wall(x, 5, -91, 9, 10, 8, "#467782");
+  for (let y of [1, 8.7, 10.3]) wall(x, y, -91, 9.4, 0.5, 8.4, steel);
+  wall(x, 2.2, -84, 1.8, 2, 7, "#698d90");
+}
+for (const z of [-49, -25, -7]) {
+  wall(71, 9, z, 4.8, 3, 4.8, "#60716b");
+  wall(71, 10.8, z, 5.2, 0.68, 5.2, steel);
+  for (let k = 0; k < 4; k++)
+    box(71, 8.05 + k * 0.46, z + 2.43, 3.5, 0.18, 0.12, "#303f3c");
+}
+for (let i = 0; i < 2500; i++) {
+  const x = rand() * 212 - 106,
+    z = rand() * 212 - 106;
+  if (Math.abs(x) < 48 && Math.abs(z) < 48) continue;
+  box(
+    x,
+    floor(x, z) + 0.018,
+    z,
+    0.15 + rand() * 0.85,
+    0.032,
+    0.12 + rand() * 0.52,
+    pick(stone),
+  );
+}
+// The upper switchyard links the two approaches behind spawn.
+bench(-54, 55, 22, 24, 5);
+bench(53, 54, 22, 27, 6);
+building(-82, 76, 18, 14, 7, ore);
+building(68, 82, 18, 14, 6, "#778574");
+building(-15, 85, 21, 13, 8, "#9f805f");
+for (const [x, z] of [
+  [-78, 45],
+  [-67, -45],
+  [-72, -71],
+  [42, -70],
+  [87, -74],
+  [54, 9],
+  [4, 64],
+  [27, 81],
+  [-38, 79],
+]) {
+  const y = floor(x, z);
+  wall(x, y + 1.45, z, 5, 2.9, 3.2, "#97704d");
+  for (const dx of [-1.8, 1.8])
+    wall(x + dx, y + 1.45, z, 0.24, 2.95, 3.26, steel);
+}
+for (let x = -104; x <= 104; x += 8) {
+  wall(x, 15, 107, 8.02, 6, 2, shale);
+  wall(x, 2, -107, 8.02, 4, 2, shale);
+}
+// Survey gantries frame each approach, with an unobstructed lane under each span.
+for (const [x, z, w, c] of [
+  [-76, -10, 11, "#d9a34c"],
+  [2, -44, 12, "#a86443"],
+  [71, 2, 16, "#518590"],
+] as const) {
+  for (const side of [-1, 1]) {
+    wall(x + (side * w) / 2, 3, z, 0.6, 6, 0.75, steel);
+    wall(x + (side * w) / 2, 0.7, z, 1.25, 1.4, 1.45, chalk);
+  }
+  wall(x, 6.1, z, w + 1, 1.35, 0.8, c);
+}
+// Haul trucks leave parallel cuts in the pale gravel; the north transfer belt spans the courts.
+for (const x of [-80, -74]) box(x, 0.035, -26, 0.24, 0.06, 83, "#9a8168");
+for (let x = -65; x <= 65; x += 13) {
+  for (const z of [-98, -94]) wall(x, 4.5, z, 0.65, 9, 0.65, steel);
+  wall(x, 9, -96, 1, 0.6, 5, steel);
+}
+wall(0, 9.65, -96, 133, 0.8, 4.4, "#82674d");
+for (let x = -64; x < 66; x += 4)
+  wall(x, 10.6, -93.9, 0.19, 1.3, 0.19, "#d4a451");
+wall(0, 11.25, -93.9, 132, 0.18, 0.18, "#d4a451");
+for (const [x, z] of [
+  [-88, 41],
+  [-30, 64],
+  [80, 43],
+  [89, -9],
+  [-89, -65],
+  [42, -61],
+]) {
+  const y = floor(x, z);
+  wall(x, y + 3.8, z, 0.45, 7.6, 0.45, steel);
+  wall(x + 1, y + 7.4, z, 2.4, 0.35, 0.42, steel);
+  box(x + 2, y + 7.18, z, 1.1, 0.25, 0.66, "#ffdb91");
+}
 export const solids = boxes.filter((b) => b.solid);
 export function district(x: number, z: number) {
+  if (z > 60) return "Upper switchyard";
+  if (x < -53) return z < -60 ? "Roasting yard" : "Long haul";
+  if (x >= -52 && x <= -40 && z < 0) return "Short gallery";
+  if (z < -66) return x > 38 ? "Settling works" : "North exchange";
+  if (x > 58 && z <= 2) return "Drainage adit";
+  if (z < -40) return "Mid gates";
   return z > 22
     ? "Ridge overlook"
     : x > 16

@@ -85,6 +85,7 @@ test("motorbike drives, brakes and dismounts clear of the shed wall", () => {
 });
 test("full population simulation including AI and movement", () => {
   let g = start(30);
+  Object.assign(g.p, { x: 101, z: 100, y: floor(101, 100) });
   assert.equal(g.alive.length, 31);
   let t = performance.now();
   for (let i = 0; i < 300; i++) g.tick(idle);
@@ -125,4 +126,40 @@ test("quarry channel walls and ridge rails block movement and shots", () => {
   assert.equal(free(10, 12, 39), false);
   assert.ok(clear(10, 13.14, 37, 0, 0, 1, 6) < 2);
   assert.equal(free(0, 12, 39), true);
+});
+
+test("expanded quarry routes connect both outer yards and clear physical cover", async () => {
+  const { nodes, links } = await import("../src/bots.ts");
+  const { findRoute } = await import("../src/routes.ts");
+  const { support } = await import("../src/sim.ts");
+  const entry = nodes.findIndex(([x, z]) => x === 0 && z === 39);
+  for (let i = 0; i < nodes.length; i++) {
+    if (i !== entry) assert.ok(findRoute(links, entry, i).length);
+    for (const j of links[i]) {
+      if (
+        i >= j ||
+        (nodes[i].every((n) => Math.abs(n) <= 40) &&
+          nodes[j].every((n) => Math.abs(n) <= 40))
+      )
+        continue;
+      const [x, z] = nodes[i],
+        [tx, tz] = nodes[j];
+      const steps = Math.ceil(Math.hypot(tx - x, tz - z) * 4);
+      let previous = floor(x, z);
+      for (let k = 0; k <= steps; k++) {
+        const nx = x + ((tx - x) * k) / steps,
+          nz = z + ((tz - z) * k) / steps;
+        const y = support(nx, nz, previous + 0.768);
+        assert.ok(
+          free(nx, y, nz) && y <= previous + 0.77,
+          `Blocked path ${i} to ${j} near ${nx}, ${nz}`,
+        );
+        previous = y;
+      }
+    }
+  }
+  assert.ok(
+    new Game().actors.filter((a) => Math.abs(a.x) > 48 || Math.abs(a.z) > 48)
+      .length >= 10,
+  );
 });

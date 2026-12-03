@@ -3,7 +3,11 @@ import "./style.css";
 import { PerspectiveCamera, Vector3 } from "three";
 import type { Game } from "./sim.ts";
 import { gateBoxes, gateDistrict } from "./gate.ts";
-import { district as quarryDistrict, tuning } from "./quarry.ts";
+import {
+  boxes as quarryBoxes,
+  district as quarryDistrict,
+  tuning,
+} from "./quarry.ts";
 let gate = new URLSearchParams(location.search).get("map") === "gate";
 let g: Game;
 let createGame: () => Game;
@@ -35,7 +39,7 @@ function selectMap(city: boolean) {
     (gate ? "SAFFRON<br>GATE" : "COPPERFALL<br>QUARRY") + "<span>.</span>";
   document.querySelector(".desc")!.textContent = gate
     ? "From the silk bazaar to the aqueduct. Thirty rivals, one survivor."
-    : "One quarry. Thirty opponents. Last one standing wins.";
+    : "Take Long Haul, cross Mid Gates, or cut through the eastern adit.";
   $("deploy").innerHTML =
     "<span>▶</span> " + (gate ? "Enter city" : "Enter quarry");
   document.querySelector(".mapfoot")!.innerHTML =
@@ -57,8 +61,8 @@ function placeMarks() {
     camera.position.set(39, 31, 64);
     camera.lookAt(-8, 6, -8);
   } else {
-    camera.position.set(16, 23, 44);
-    camera.lookAt(-2, 6, -7);
+    camera.position.set(42, 40, 76);
+    camera.lookAt(-4, 5, -21);
   }
   camera.updateMatrixWorld();
   const width = Math.max(innerWidth, 2 * innerHeight),
@@ -105,51 +109,18 @@ function map() {
     }
     return;
   }
-  c.strokeStyle = "#444c3e";
-  for (let i = -90; i < 250; i += 7) {
-    c.beginPath();
-    for (let x = 0; x <= 320; x += 3) {
-      let y =
-        i +
-        11 * Math.sin(x / 28 + i / 20) +
-        8 * Math.cos(x / 21 - i / 38) +
-        0.0006 * (x - 145) ** 2;
-      c.lineTo(x, y);
-    }
-    c.stroke();
+  for (const b of quarryBoxes) {
+    if (!b.solid) continue;
+    c.fillStyle = b.c;
+    c.fillRect(
+      160 + (b.x - b.w / 2) * 1.42,
+      72 + (b.z - b.d / 2) * 0.64,
+      Math.max(1, b.w * 1.42),
+      Math.max(1, b.d * 0.64),
+    );
   }
-  c.strokeStyle = "#aaa487";
-  c.lineWidth = 2;
-  c.setLineDash([3, 4]);
-  c.beginPath();
-  for (let [x, y] of [
-    [43, 46],
-    [87, 33],
-    [232, 32],
-    [263, 84],
-    [195, 116],
-    [81, 101],
-    [43, 46],
-  ])
-    c.lineTo(x, y);
-  c.stroke();
-  c.setLineDash([]);
-  for (let [x, y, w, h, color] of [
-    [95, 45, 38, 20, "#a07860"],
-    [147, 68, 36, 9, "#c79a47"],
-    [207, 69, 25, 15, "#6f9295"],
-    [71, 76, 13, 11, "#888e78"],
-  ] as const) {
-    c.fillStyle = color;
-    c.fillRect(x, y, w, h);
-  }
-  c.fillStyle = "#ffd080";
-  c.beginPath();
-  c.moveTo(157, 107);
-  c.lineTo(150, 122);
-  c.lineTo(157, 119);
-  c.lineTo(164, 122);
-  c.fill();
+  c.fillStyle = "#ffba57";
+  c.fillRect(158, 96, 4, 4);
 }
 selectMap(gate);
 window.addEventListener("resize", placeMarks);
@@ -295,7 +266,7 @@ document.addEventListener("click", (e) => {
         "Field guide",
         gate
           ? "<p>Follow the palms from South Gate to Lantern Square. The western arcade leads into the covered silk bazaar. East passages reach the freight exchange and baths. Cross the northern steps for a raised route beneath the aqueduct.</p>"
-          : "<p><b>Crane yard</b> · The fastest crossing. The ore bin drops once, at 00:30. Leave the stripes when the bell rings.</p><p><b>Pump station</b> · Jump the broken stair or exit the lower channel along its side.</p><p><b>Service road</b> · Find the motorbike beside the repair shed. The rim road loops around the hall.</p>",
+          : "<p><b>Crane yard</b> · The fastest crossing. The ore bin drops once, at 00:30. Leave the stripes when the bell rings.</p><p><b>Pump station</b> · Jump the broken stair or exit the lower channel along its side.</p><p><b>West</b> · Ride Long Haul into the roasting yard, or take the raised Short Gallery.</p><p><b>North and east</b> · Mid Gates open onto the exchange. The covered drainage adit has a side exit to mid and leads to the settling works.</p>",
         "guide",
       );
       break;
