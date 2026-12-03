@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>RACRR — Quarry Grand Prix</title>
-    <script type="module" crossorigin src="./assets/racrr-DuMAkFY5.js"></script>
+    <script type="module" crossorigin src="./assets/racrr-BlnlBH0W.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-B5Qt9EMX.js">
     <link rel="modulepreload" crossorigin href="./assets/three.module-8_6dNBrM.js">
-    <link rel="stylesheet" crossorigin href="./assets/racrr-B8iC5UfB.css">
+    <link rel="stylesheet" crossorigin href="./assets/racrr-B-3Cx_Xw.css">
   </head>
   <body>
     <div id="race-world"></div>
@@ -32,6 +32,9 @@
         <small>POSITION</small><strong id="place"></strong
         ><small id="lap"></small>
       </div>
+      <div class="speedometer" aria-label="Speedometer">
+        <strong id="speed">0</strong> <small>KM/H</small>
+      </div>
       <div class="course">
         <canvas
           id="route"
@@ -44,7 +47,6 @@
       <div class="edge-warning" aria-hidden="true"></div>
       <div id="signal"></div>
       <div class="telemetry">
-        <strong id="speed"></strong> <small>KM/H</small>
         <div class="charge"><i id="meter"></i></div>
         <small id="energy"></small><small id="condition"></small
         ><small id="pit-status"></small>
