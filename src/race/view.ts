@@ -433,7 +433,7 @@ if (!bike) {
   }
   body(0, 1.2, -0.06, 0.54, 0.42, 0.68, "paint", 0.47);
   body(0, 1.33, -0.17, 0.28, 0.13, 0.37, "#e7e1c6", 0.47);
-  body(0, 1.52, 0.3, 0.43, 0.41, 0.44, "#f2e5c8", 0.16);
+  body(0, 1.52, 0.3, 0.43, 0.41, 0.44, "helmet", 0.16);
   body(0, 1.54, 0.51, 0.39, 0.14, 0.08, "#273b46", 0.16);
   for (const piece of pieces.slice(riderStart)) piece.rider = true;
 }
@@ -473,7 +473,11 @@ for (const { mesh, group } of parts)
             ? i === 11
               ? "#df583c"
               : colors[i % colors.length]
-            : p.color,
+            : p.color === "helmet"
+              ? ["#f8e8cb", "#293743", "#e9ac43", "#86cccc"][
+                  (Math.floor(i / 10) + i * 2) % 4
+                ]
+              : p.color,
         ),
       ),
     );

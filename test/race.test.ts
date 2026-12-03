@@ -262,3 +262,29 @@ test("leader ends either event at the selected distance while the player is a la
     assert.equal(race.time, time);
   }
 });
+
+test("bike rivals choose individual lines from the same clear approach", () => {
+  const race = new Race(1, true);
+  const rivals = race.cars.filter((c) => c !== race.player);
+  const commands = rivals.map((c) => {
+    Object.assign(c, { s: 160, lane: 0, v: 40 });
+    const steer = race.ai(c).steer;
+    c.s = -100;
+    return steer.toFixed(4);
+  });
+  assert.equal(new Set(commands).size, rivals.length);
+});
+test("bike field avoids repeated pileups in the same 50 metre sector", () => {
+  const r = new Race(3, true);
+  const falls = new Map<number, number>();
+  for (let step = 0; step < 60 * 240 && !r.done; step++) {
+    r.step(r.ai(r.player));
+    for (const rider of r.cars) {
+      if (rider === r.player || rider.fallTicks !== 180) continue;
+      const sector = Math.floor((rider.s % r.course.length) / 50);
+      falls.set(sector, (falls.get(sector) ?? 0) + 1);
+    }
+  }
+  assert.ok(r.done);
+  assert.ok(Math.max(0, ...falls.values()) < 10);
+});

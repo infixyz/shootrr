@@ -69,6 +69,20 @@ function limitWreckSpeed(car: Car) {
     car.boostLeft = 0;
   }
 }
+// Permute the grid slots independently so a late braker can still prefer a
+// wide line or leave extra passing room. Profiles stay stable across laps.
+const riders = Array.from({ length: 20 }, (_, id) => {
+  const trait = (stride: number, offset: number) =>
+    ((id * stride + offset) % 20) / 19;
+  return {
+    lane: -2.8 + 5.6 * trait(7, 2),
+    apex: 5 + 13 * trait(13, 5),
+    cornerForce: 36 + 10 * trait(9, 3),
+    braking: 23 + 7 * trait(7, 9),
+    clearance: 2.4 + 1.4 * trait(11, 2),
+    boostSpeed: 14 + 31 * trait(3, 4),
+  };
+});
 export class Race {
   cars: Car[] = [];
   time = 0;
@@ -128,11 +142,16 @@ export class Race {
   }
   ai(c: Car): Drive {
     const { track, length } = this.course;
+    const rider = this.bike ? riders[c.id] : undefined;
     const here = track(c.s),
       ahead = track(c.s + Math.max(14, c.v * 0.85));
     // Open the entry, then aim for the inside once the turn develops.
-    const apex = track(c.s + 8).k;
-    const line = clamp(apex * 245 - ahead.k * 95, -5.5, 5.5);
+    const apex = track(c.s + (rider?.apex ?? 8)).k;
+    const line = clamp(
+      apex * 245 - ahead.k * 95 + (rider?.lane ?? 0),
+      -5.5,
+      5.5,
+    );
     const nearby = [];
     let trafficLimit = Infinity;
     for (const rival of this.cars) {
@@ -169,7 +188,10 @@ export class Race {
           const side = Math.abs(
             ownLane - other.lane - other.lateralSpeed * Math.min(t, 0.5),
           );
-          cost += (Math.max(0, 3.9 - side) * Math.max(0, 14 - gap)) / (1 + t);
+          cost +=
+            (Math.max(0, (rider?.clearance ?? 3.9) - side) *
+              Math.max(0, 14 - gap)) /
+            (1 + t);
         }
       }
       if (cost < lowestCost) {
@@ -178,26 +200,41 @@ export class Race {
       }
     }
     // Brake for the tightest upcoming radius at the last safe braking distance.
-    let limit = Math.min(81, trafficLimit);
+    let limit = Math.min(rider ? 93 : 81, trafficLimit);
     for (const distance of [0, 6, 13, 22, 34, 50, 70, 96]) {
       const k = track(c.s + distance).k;
       limit = Math.min(
         limit,
         Math.sqrt(
-          (60 * Math.max(0.7, 1 - target * k)) / Math.max(0.001, Math.abs(k)) +
-            2 * 32 * distance,
+          ((rider?.cornerForce ?? 60) * Math.max(0.7, 1 - target * k)) /
+            Math.max(0.001, Math.abs(k)) +
+            2 * (rider?.braking ?? 32) * distance,
         ),
       );
     }
     const gas = c.v < limit + 0.4;
-    const boost = c.v > 8 && limit > c.v + 7 && trafficLimit > c.v + 18;
+    const clearStraight =
+      !rider ||
+      [0.6, 1.3, 2.2].every(
+        (t) =>
+          Math.abs(track(c.s + t * (c.v + 12)).k) * (c.v + 12) ** 2 <
+          rider.cornerForce * 0.76,
+      );
+    const boost =
+      c.v > (rider?.boostSpeed ?? 8) &&
+      limit > c.v + 7 &&
+      trafficLimit > c.v + 18 &&
+      clearStraight;
     const load = cornerLoad(here.k, c.v, c.lane);
     const grip = cornerGrip(
       load,
       c.boostLeft > 0 || (boost && c.charge >= 1) ? 1.5 : Number(gas),
     );
+    // Account for roll-in distance: at racing speed the bike is still
+    // travelling sideways while a new steering command takes effect.
+    const projectedLane = c.lane + (rider ? Math.sin(c.angle) * c.v * 0.25 : 0);
     const desiredAngle = clamp(
-      (target - c.lane) / Math.max(7, c.v * 0.36),
+      (target - projectedLane) / Math.max(7, c.v * 0.36),
       -0.4,
       0.4,
     );
@@ -206,7 +243,7 @@ export class Race {
       brake: c.v > limit + 1.4,
       steer: clamp(
         (desiredAngle - cornerDrift(here.k, load, grip)) /
-          (steeringRange(c.v) * grip),
+          (steeringRange(c.v) * grip * (1 - 0.45 * c.wheelie)),
         -1,
         1,
       ),
