@@ -1,0 +1,1 @@
+import{t,p as o,q as i,r as e,s as n,u as r,v as c}from"./index-C6wV971Q.js";const s=typeof location<"u"&&new URLSearchParams(location.search).get("map")==="gate",l=s?e:n,d=s?o:i,f=s?r:c,m=l.filter(a=>a.solid),p={...t,limit:s?83:t.limit};export{l as b,f as d,d as f,s as g,m as s,p as t};
