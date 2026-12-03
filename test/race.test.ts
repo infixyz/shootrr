@@ -1,7 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Race, boostTime, recharge, dt, laps } from "../src/race/model.ts";
+import {
+  Race as RaceModel,
+  cornerCrashChance,
+  boostTime,
+  recharge,
+  dt,
+  laps,
+} from "../src/race/model.ts";
 import { length, track } from "../src/race/track.ts";
+class Race extends RaceModel {
+  constructor(lapCount = laps, bike = false) {
+    let seed = 1381;
+    super(
+      lapCount,
+      bike,
+      () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296,
+    );
+  }
+}
 const coast = { gas: false, brake: false, steer: 0, boost: false };
 test("all 20 racers start on the same boost, countdown and pause stop movement", () => {
   const r = new Race();
@@ -113,7 +130,8 @@ test("impact damage scales with closing speed and the selected lap sets the fini
   race.lights = 0;
   Object.assign(race.player, { s: length - 0.1, v: 40 });
   race.step(coast);
-  assert.equal(race.done, true);
+  assert.ok(race.player.finish > 0);
+  assert.equal(race.done, false);
 });
 test("corner curvature changes gradually over the entire circuit", () => {
   for (let s = 0; s < length; s += 0.25)
@@ -243,24 +261,43 @@ test("bike boost lifts the front wheel, increases speed and ends on a barrier hi
   assert.equal(r.player.boostLeft, 0);
 });
 
-test("leader ends either event at the selected distance while the player is a lap behind", () => {
+test("each racer finishes independently on their own final crossing", () => {
   for (const bike of [false, true]) {
-    const race = new Race(2, bike);
-    race.lights = 0;
-    const leader = race.cars[0];
-    leader.s = race.course.length - 0.05;
-    leader.v = 30;
-    race.step(coast);
-    assert.equal(race.done, false);
-    leader.s = race.course.length * 2 - 0.05;
-    race.step(coast);
-    assert.equal(race.done, true);
-    assert.equal(race.order[0], leader);
-    assert.equal(race.player.finish, 0);
-    const time = race.time;
-    race.step(coast);
-    assert.equal(race.time, time);
+    const r = new Race(3, bike);
+    r.lights = 0;
+    const line = 3 * r.course.length,
+      leader = r.cars[0];
+    Object.assign(leader, { s: line - 0.05, v: 30 });
+    r.step(coast);
+    const winningTime = leader.finish;
+    assert.ok(winningTime && !r.player.finish && !r.done);
+    Object.assign(r.player, { s: line - 0.05, v: 30 });
+    r.step(coast);
+    assert.ok(r.player.finish > winningTime && !r.done);
+    assert.equal(r.order.indexOf(r.player), 1);
+    const playerTime = r.player.finish;
+    r.step(coast);
+    assert.equal(r.player.finish, playerTime);
+    assert.equal(leader.finish, winningTime);
   }
+});
+test("corner risk rises with overspeed and boost, and a risky bend can go either way", () => {
+  assert.equal(cornerCrashChance(0, true), 0);
+  assert.equal(cornerCrashChance(0.5, false), 0);
+  assert.ok(cornerCrashChance(1.5, false) > cornerCrashChance(1.1, false));
+  assert.ok(cornerCrashChance(1.5, true) > cornerCrashChance(1.5, false));
+  for (const bike of [false, true])
+    for (const roll of [0, 0.999]) {
+      const r = new RaceModel(1, bike, () => roll);
+      let bend = 0;
+      for (let s = 0; s < r.course.length; s += 2)
+        if (Math.abs(r.course.track(s).k) > Math.abs(r.course.track(bend).k))
+          bend = s;
+      r.lights = 0;
+      Object.assign(r.player, { s: bend, v: 78, lane: 0 });
+      r.step({ ...coast, gas: true, boost: true });
+      assert.equal((bike ? r.player.fallTicks : r.player.skid) > 0, roll === 0);
+    }
 });
 
 test("bike rivals choose individual lines from the same clear approach", () => {

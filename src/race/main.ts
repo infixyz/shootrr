@@ -93,7 +93,7 @@ function start() {
   sound();
 }
 function pause() {
-  if (!running || race.done || race.paused) return;
+  if (!running || race.player.finish || race.paused) return;
   race.paused = true;
   keys.clear();
   void audio?.suspend();
@@ -163,7 +163,7 @@ document.addEventListener("visibilitychange", () => {
 });
 dialog.addEventListener("cancel", (e) => {
   e.preventDefault();
-  if (race.done) return;
+  if (race.player.finish) return;
   if (running) resume();
   else dialog.close();
 });
@@ -202,7 +202,7 @@ function frame(now: number) {
       race.laps;
     $("speed").textContent =
       (c.v < -0.05 ? "R " : "") + Math.round(Math.abs(c.v) * 3.6);
-    $("timer").textContent = clock(race.time);
+    $("timer").textContent = clock(c.finish || race.time);
     $("energy").textContent =
       c.damage >= 100
         ? "LIMP MODE · 25% SPEED"
@@ -261,14 +261,14 @@ function frame(now: number) {
       map.fillStyle = a === c ? "#fff2b1" : colors[a.id % colors.length];
       map.fill();
     }
-    if (race.done) {
+    if (c.finish && !dialog.open) {
       void audio?.suspend();
       sheet(
         "Chequered flag",
         "Classified P" +
           pos +
           " of 20\nRace time " +
-          clock(race.order[0].finish) +
+          clock(c.finish) +
           (Number.isFinite(c.best) ? " · Best lap " + clock(c.best) : ""),
         [
           ["restart", "Race again"],

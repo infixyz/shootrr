@@ -56,6 +56,12 @@ function cornerGrip(load: number, power: number) {
 function cornerDrift(k: number, load: number, grip: number) {
   return -Math.sign(k) * (0.14 * Math.tanh(load) + 0.8 * (1 - grip));
 }
+// Convert a rate per simulated second to a probability for one fixed tick.
+export function cornerCrashChance(load: number, boosting: boolean) {
+  const excess = Math.max(0, load - (boosting ? 0.65 : 0.95));
+  const rate = Math.min(0.5, excess * (boosting ? 0.38 : 0.22));
+  return -Math.expm1(-rate * dt);
+}
 function damageFromImpact(car: Car, closingSpeed: number) {
   car.damage = Math.min(
     100,
@@ -92,7 +98,9 @@ export class Race {
   laps: number;
   bike: boolean;
   course: typeof quarry;
-  constructor(lapCount = laps, bike = false) {
+  private random: () => number;
+  constructor(lapCount = laps, bike = false, random = Math.random) {
+    this.random = random;
     this.bike = bike;
     this.course = bike ? headland : quarry;
     this.laps = Number.isFinite(lapCount)
@@ -341,6 +349,19 @@ export class Race {
           return gap > 2.6 && gap < 18;
         });
       const load = cornerLoad(p.k, c.v, c.lane);
+      if (c.pitOrigin === null && !c.protectedTicks && !c.skid && c.v > 0) {
+        const chance = cornerCrashChance(load, boosting);
+        if (chance > 0 && this.random() < chance) {
+          if (this.bike) {
+            this.fall(c);
+            continue;
+          }
+          c.skid = 1.1;
+          c.angle -= Math.sign(p.k) * 0.32;
+          c.v *= 0.78;
+          c.boostLeft = 0;
+        }
+      }
       const power = cmd.brake ? 0 : boosting ? 1.5 : Number(cmd.gas);
       const balance = this.bike
         ? Math.min(1, Math.abs(Math.atan((p.k * c.v * c.v) / 22) - c.lean))
@@ -459,7 +480,7 @@ export class Race {
     }
     for (let i = 0; i < 20; i++)
       for (let j = i + 1; j < 20; j++) this.contact(this.cars[i], this.cars[j]);
-    this.done = this.cars.some((c) => c.finish > 0);
+    this.done = this.cars.every((c) => c.finish > 0);
   }
   private fall(c: Car) {
     if (c.protectedTicks) return;
