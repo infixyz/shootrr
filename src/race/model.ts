@@ -70,6 +70,10 @@ function damageFromImpact(car: Car, closingSpeed: number) {
   );
 }
 const normalTopSpeed = 65;
+function powerCondition(c: Car) {
+  const damage = c.damage / 100;
+  return 1 - 0.15 * damage - 0.6 * damage ** 3;
+}
 function limitWreckSpeed(car: Car) {
   if (car.damage >= 100) {
     car.v = Math.min(car.v, normalTopSpeed * 0.25);
@@ -278,7 +282,7 @@ export class Race {
     // Snapshot cumulative distance before any racer moves in this tick.
     const leader = this.order[0];
     const leaderDistance = leader.s;
-    leader.boostLeft = 0;
+    this.lockLeaderBoost(leader);
     const slot = this.raceTicks % this.leaderHistory.length;
     const leaderThreeSecondsAgo =
       this.raceTicks > this.leaderHistory.length
@@ -347,7 +351,7 @@ export class Race {
       }
       const boosting = c.boostLeft > 0;
       if (boosting) c.boostLeft = Math.max(0, c.boostLeft - dt);
-      else c.charge = Math.min(1, c.charge + dt / recharge);
+      else if (c !== leader) c.charge = Math.min(1, c.charge + dt / recharge);
       if (this.bike) {
         c.wheelie += ((boosting ? 1 : 0) - c.wheelie) * (1 - Math.exp(-8 * dt));
         const leanTarget = clamp(
@@ -392,8 +396,7 @@ export class Race {
         : 0;
       const grip = cornerGrip(load, power) * (1 - 0.24 * balance);
       const traction = 1 / (1 + 0.23 * load * load);
-      const damageFraction = c.damage / 100;
-      const condition = 1 - 0.15 * damageFraction - 0.6 * damageFraction ** 3;
+      const condition = powerCondition(c);
       const speedLimit =
         (this.bike ? (boosting ? 93 : 78) : boosting ? 81 : normalTopSpeed) *
         condition;
@@ -505,8 +508,13 @@ export class Race {
     for (let i = 0; i < 20; i++)
       for (let j = i + 1; j < 20; j++) this.contact(this.cars[i], this.cars[j]);
     // Resolve overtakes and contact before exposing the new standings.
-    this.order[0].boostLeft = 0;
+    this.lockLeaderBoost(this.order[0]);
     this.done = this.cars.every((c) => c.finish > 0);
+  }
+  private lockLeaderBoost(c: Car) {
+    c.boostLeft = 0;
+    c.wheelie = 0;
+    c.v = Math.min(c.v, (this.bike ? 78 : normalTopSpeed) * powerCondition(c));
   }
   private fall(c: Car) {
     if (c.protectedTicks) return;

@@ -371,3 +371,29 @@ test("P1 cannot boost, and taking P1 ends an active burst", () => {
     assert.equal(p.boostLeft, 0);
   }
 });
+
+test("new leader immediately sheds boosted speed and wheelie, including while boost is held", () => {
+  for (const bike of [true, false])
+    for (const bot of [true, false]) {
+      const race = new Race(2, bike);
+      race.lights = 0;
+      const racer = bot ? race.cars[1] : race.player;
+      Object.assign(racer, {
+        s: 100,
+        lane: 2,
+        v: bike ? 90 : 80,
+        boostLeft: 1.5,
+        wheelie: bike ? 1 : 0,
+        charge: 0.5,
+      });
+      Object.assign(race.cars[0], { s: 100.25, lane: -2, v: 12 });
+      for (let i = 0; i < 30; i++) {
+        race.step({ ...coast, gas: true, boost: true });
+        assert.equal(race.order[0], racer);
+        assert.equal(racer.boostLeft, 0);
+        assert.equal(racer.wheelie, 0);
+        assert.ok(racer.v <= (bike ? 78 : 65));
+        assert.equal(racer.charge, 0.5);
+      }
+    }
+});

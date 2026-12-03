@@ -233,7 +233,10 @@ function frame(now: number) {
               ? "BOOST READY · SHIFT"
               : "CHARGING " + Math.floor(c.charge * 100) + "%";
     $("meter").style.width =
-      100 * (c.boostLeft > 0 ? c.boostLeft / c.boostDuration : c.charge) + "%";
+      pos === 1
+        ? "0%"
+        : 100 * (c.boostLeft > 0 ? c.boostLeft / c.boostDuration : c.charge) +
+          "%";
     $("signal").textContent =
       race.lights > 0
         ? String(Math.ceil(race.lights))
