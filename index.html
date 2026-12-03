@@ -3,103 +3,62 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#202620" />
-    <title>SHOOTR — Copperfall Quarry</title>
-    <script type="module" crossorigin src="./assets/index-D6k4cCC3.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DUuisTts.css">
+    <meta name="theme-color" content="#eeeae1" />
+    <title>Arcade — Game Select</title>
+    <script>
+      if (new URLSearchParams(location.search).has("map"))
+        location.replace("shootr.html" + location.search + location.hash);
+    </script>
+    <script type="module" crossorigin src="./assets/modulepreload-polyfill-B5Qt9EMX.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-aYk6wdoq.css">
   </head>
-  <body>
-    <div id="world"></div>
-    <div id="menu">
-      <div class="shade"></div>
-      <header>
-        <div class="brand">
-          <svg width="36" height="35" viewBox="0 0 36 35" aria-hidden="true">
-            <path
-              fill="currentColor"
-              d="M11 2h22l-5 7H15l-4 5H3zm-9 17h25L16 33H4l5-7h4l2-2H0z"
-            /></svg
-          >SHOOTR
-        </div>
-        <nav>
-          <button id="practice" class="active">Practice</button
-          ><button id="guide">Field guide</button>
-        </nav>
-        <div class="local"><i></i> LOCAL SESSION</div>
-        <button class="icon" id="settings" aria-label="Settings">⚙</button>
-      </header>
-      <div class="landmarks"></div>
-      <main>
-        <div class="eyebrow"><b></b> SURVIVAL PRACTICE</div>
-        <h1>COPPERFALL<br />QUARRY<span>.</span></h1>
-        <p class="desc">
-          One quarry. Thirty opponents. Last one standing wins.
-        </p>
-        <nav class="map-tiles" aria-label="Choose map">
-          <a href="?map=quarry" data-map="quarry"
-            ><img src="./assets/quarry-CAlz_Dao.jpg" alt="" /><span
-              >Copperfall Quarry</span
-            ></a
-          >
-          <a href="?map=gate" data-map="gate"
-            ><img src="./assets/gate-C-6Tqhkq.jpg" alt="" /><span
-              >Saffron Gate</span
-            ></a
-          >
-        </nav>
-        <div class="actions">
-          <button id="deploy"><span>▶</span> Enter quarry</button
-          ><button id="controls">Controls <kbd>?</kbd></button>
-        </div>
-      </main>
-      <aside class="map">
-        <div class="maphead">
-          <span>⌖ &nbsp; FIELD MAP</span><small>N ↑</small>
-        </div>
-        <canvas id="chart" width="320" height="144"></canvas>
-        <div class="mapfoot"><i></i> RIDGE OVERLOOK</div>
-      </aside>
-      <footer>
-        <span><i></i> SYSTEM READY</span
-        ><span>1 PLAYER <em>/</em> 30 BOTS</span>
-      </footer>
-    </div>
-    <div id="hud" hidden>
-      <div id="district"></div>
-      <div id="alive"></div>
-      <div id="cross">+</div>
-      <section id="combat">
-        <div>
-          <small>HEALTH</small><strong id="vitals"></strong
-          ><progress
-            aria-label="Health"
-            id="hp-bar"
-            max="100"
-            value="100"
-          ></progress>
-        </div>
-        <div><small>KILLS</small><strong id="kills"></strong></div>
-        <div><small>AMMO</small><strong id="ammo"></strong></div>
-        <span id="reloadState"></span>
-      </section>
-      <aside id="duel" hidden>
-        <small>FINAL DUEL · N ↑</small
-        ><canvas width="320" height="144" aria-label="Final duel map"></canvas
-        ><small id="duel-key"></small>
-      </aside>
-      <div id="notice"></div>
-    </div>
-    <section id="recap" hidden>
-      <div><small>DEATH REPLAY</small><strong id="recap-name"></strong></div>
-      <button id="skip">Skip</button
-      ><button class="panelbtn" id="again">Play again</button>
-    </section>
-    <dialog>
-      <div class="dialoghead">
-        <small>SHOOTR &nbsp;/&nbsp; PRACTICE</small
-        ><button id="close" aria-label="Close">×</button>
+  <body class="library">
+    <header class="mast">
+      <div class="wordmark"><i aria-hidden="true"></i> ARCADE</div>
+      <span class="status"><b></b> SYSTEM ONLINE</span>
+    </header>
+    <main class="shelf">
+      <div class="sectionhead">
+        <h1>Game select<span>.</span></h1>
+        <p>Choose a game to play.</p>
       </div>
-      <div id="panel"></div>
-    </dialog>
+      <div class="games">
+        <a class="card shooter" href="shootr.html"
+          ><div class="art">
+            <img
+              src="./assets/quarry-CAlz_Dao.jpg"
+              alt="The crane and furnace at Copperfall Quarry"
+            /><span class="genre">SURVIVAL FPS</span>
+            <h2>SHOOTR</h2>
+          </div>
+          <div class="caption">
+            <div>
+              <strong>Survival practice</strong
+              ><small>1 PLAYER &nbsp;/&nbsp; 30 BOTS</small>
+            </div>
+            <b aria-hidden="true">↗</b>
+          </div></a
+        >
+        <a class="card racer" href="racrr.html"
+          ><div class="art">
+            <img
+              src="./assets/racrr-DGbyD1CF.jpg"
+              alt="Open-wheel racers on the Quarry Grand Prix grid"
+            /><span class="genre">FORMULA RACING</span>
+            <h2>RACRR</h2>
+          </div>
+          <div class="caption">
+            <div>
+              <strong>Quarry Grand Prix</strong
+              ><small>20 DRIVERS &nbsp;/&nbsp; 3 LAPS</small>
+            </div>
+            <b aria-hidden="true">↗</b>
+          </div></a
+        >
+      </div>
+    </main>
+    <footer class="libraryfoot">
+      <span>DESKTOP ARCADE</span><span>KEYBOARD + MOUSE</span>
+    </footer>
   </body>
 </html>
