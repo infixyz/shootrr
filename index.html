@@ -34,8 +34,16 @@
           One quarry. Thirty opponents. Last one standing wins.
         </p>
         <nav class="map-tiles" aria-label="Choose map">
-          <a href="?map=quarry" data-map="quarry"><img src="/src/images/quarry.jpg" alt=""><span>Copperfall Quarry</span></a>
-          <a href="?map=gate" data-map="gate"><img src="/src/images/gate.jpg" alt=""><span>Saffron Gate</span></a>
+          <a href="?map=quarry" data-map="quarry"
+            ><img src="/src/images/quarry.jpg" alt="" /><span
+              >Copperfall Quarry</span
+            ></a
+          >
+          <a href="?map=gate" data-map="gate"
+            ><img src="/src/images/gate.jpg" alt="" /><span
+              >Saffron Gate</span
+            ></a
+          >
         </nav>
         <div class="actions">
           <button id="deploy"><span>▶</span> Enter quarry</button
@@ -59,13 +67,31 @@
       <div id="alive"></div>
       <div id="cross">+</div>
       <section id="combat">
-        <div><small>HEALTH</small><strong id="vitals"></strong><progress aria-label="Health" id="hp-bar" max="100" value="100"></progress></div>
+        <div>
+          <small>HEALTH</small><strong id="vitals"></strong
+          ><progress
+            aria-label="Health"
+            id="hp-bar"
+            max="100"
+            value="100"
+          ></progress>
+        </div>
         <div><small>KILLS</small><strong id="kills"></strong></div>
         <div><small>AMMO</small><strong id="ammo"></strong></div>
         <span id="reloadState"></span>
       </section>
+      <aside id="duel" hidden>
+        <small>FINAL DUEL · N ↑</small
+        ><canvas width="320" height="144" aria-label="Final duel map"></canvas
+        ><small id="duel-key"></small>
+      </aside>
       <div id="notice"></div>
     </div>
+    <section id="recap" hidden>
+      <div><small>DEATH REPLAY</small><strong id="recap-name"></strong></div>
+      <button id="skip">Skip</button
+      ><button class="panelbtn" id="again">Play again</button>
+    </section>
     <dialog>
       <div class="dialoghead">
         <small>SHOOTR &nbsp;/&nbsp; PRACTICE</small

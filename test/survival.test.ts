@@ -163,3 +163,70 @@ test("expanded quarry routes connect both outer yards and clear physical cover",
       .length >= 10,
   );
 });
+
+test("footfalls distinguish terrain and quiet walking, without stationary sounds", () => {
+  const g = start(1),
+    a = g.p;
+  Object.assign(a, { x: -46, z: -40 });
+  g.step(a, 2, false);
+  assert.equal(g.events.at(-1)?.type, "step-metal");
+  Object.assign(a, { x: 71, z: -28 });
+  g.step(a, 2, false);
+  assert.equal(g.events.at(-1)?.type, "step-tunnel");
+  Object.assign(a, { x: 0, z: 8 });
+  g.step(a, 2, true);
+  assert.equal(g.events.at(-1)?.type, "soft-gravel");
+  const count = g.events.length;
+  g.step(a, 0, false);
+  assert.equal(g.events.length, count);
+});
+test("duel intel samples a sound and keeps its location fixed until expiry", () => {
+  const g = start(1),
+    bot = g.actors[1];
+  g.noise("shot", 67, 14, bot.id);
+  g.tick(idle);
+  const mark = g.duelPing!;
+  assert.equal(mark.x, 65);
+  assert.equal(mark.z, 15);
+  bot.x = 24;
+  bot.z = 70;
+  g.tick(idle);
+  assert.deepEqual(g.duelPing, mark);
+  g.time = 4;
+  assert.ok(g.time > mark.expires);
+});
+test("death replay keeps a bounded independent history and credits lethal hits", () => {
+  const g = start(1);
+  Object.assign(g.actors[1], { wait: 100 });
+  for (let i = 0; i < 240; i++) g.tick(idle);
+  const first = g.history.frames[0];
+  assert.ok(first.time > 0.9 && first.time <= 1.01);
+  assert.ok(g.history.frames.length <= 63);
+  g.p.x += 4;
+  assert.notEqual(first.actors[0].x, g.p.x);
+  g.damage(g.p, 100, g.p.x, g.p.y, g.p.z, 1);
+  g.tick(idle);
+  assert.equal(g.killer, 1);
+  assert.equal(g.result, "Eliminated");
+  assert.equal(g.history.frames.at(-1)?.actors[0].hp, 0);
+});
+test("different styles choose different moves with identical kit", async () => {
+  const { chooseManeuver } = await import("../src/bots.ts");
+  const g = start(3);
+  assert.equal(new Set(g.actors.slice(1).map((a) => a.style)).size, 3);
+  const [c, b, f] = g.actors.slice(1);
+  for (const [a, style] of [
+    [c, "cautious"],
+    [b, "aggressive"],
+    [f, "flanker"],
+  ] as const) {
+    Object.assign(a, { x: -11, z: 8, y: 0, style });
+    Object.assign(g.p, { x: -11, z: -10, y: 0 });
+    chooseManeuver(a, g.p, 2);
+    assert.ok(a.maneuver);
+    assert.equal(a.magazine, 24);
+    assert.equal(a.stock, 144);
+  }
+  assert.notDeepEqual(b.maneuver, f.maneuver);
+  assert.notDeepEqual(c.maneuver, b.maneuver);
+});

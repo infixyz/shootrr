@@ -40,3 +40,11 @@ The 60 Hz simulation, bot decisions, Survival rules, map data and renderer live 
 Choose **Copperfall Quarry** or **Saffron Gate** in the map picker before entering a match. Copperfall spans 216 × 216 world units. Long Haul and the raised Short Gallery converge at the western roasting yard. Mid Gates connect the plant to North Exchange, while a side exit links the eastern drainage adit to mid. Saffron Gate’s bazaar, baths, freight sheds, square, customs canopy and raised aqueduct are connected by open streets and sheltered side passages. The teal ammo chest near Lantern Square gives two magazines once per round. Opening it rings a bell that nearby idle bots investigate.
 
 The upper-right HUD shows health, eliminations, magazine rounds and reserve rounds. Press **R** to transfer reserve rounds into the magazine. Head and helmet hits kill at full health. Torso hits deal 38 damage, arms 24 and legs 20. Low cover leaves exposed parts vulnerable. A jump clears taller ledges within reach, and crate tops support both players and bots.
+
+## Opponents, sound and the final duel
+
+Bots keep one style per match. Cautious bots seek nearby cover and peek, aggressive bots close gaps and investigate reloads, and flankers move laterally. All contestants start with 100 health, 24 loaded rounds and 144 spare rounds. The existing Saffron Gate chest can be used by either a player or a bot.
+
+Hold **Shift** while moving for quieter, slower steps. Gravel crunches, the Short Gallery rings, and the drainage tunnel echoes. In the final duel the map shows your position in white. Every eight seconds, a recent rival sound can leave a gold marker for 3.5 seconds. It marks the old, rounded sound location.
+
+On elimination, watch up to the last three seconds from the shooter's view. The crane gets an overhead replay. Choose **Skip** for the result or **Play again** to restart immediately.

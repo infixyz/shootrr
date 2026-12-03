@@ -1,3 +1,4 @@
+import type { ReplayFrame } from "./replay.ts";
 import * as H from "three";
 import { gate, boxes, tuning, floor } from "./map.ts";
 import type { Game } from "./sim.ts";
@@ -174,7 +175,7 @@ for (let z of [-0.87, 0.87]) {
 part(bike, 0, 0.85, 0, 0.55, 0.42, 1.6, "#9e5235");
 part(bike, 0, 1.14, 0.25, 0.56, 0.17, 0.8, "#373b37");
 part(bike, 0, 1.4, -0.8, 0.97, 0.1, 0.12, "#383b38");
-const actors = new H.InstancedMesh(cube, mat, 30 * 11);
+const actors = new H.InstancedMesh(cube, mat, 31 * 11);
 scene.add(actors);
 const limbs = [
   [-0.35, 1.17, -0.08, 0.16, 0.37, 0.24, "#61705f"],
@@ -224,7 +225,7 @@ export function overview() {
 const nativeRatio = Math.min(devicePixelRatio, 1.5);
 let lastDraw = 0,
   slowFrames = 0;
-export function render(g: Game, menu: boolean) {
+export function render(g: Game, menu: boolean, replay?: ReplayFrame) {
   const now = performance.now();
   if (menu) {
     slowFrames = 0;
@@ -237,19 +238,34 @@ export function render(g: Game, menu: boolean) {
     }
   } else slowFrames = 0;
   lastDraw = now;
+  const time = replay?.time ?? g.time;
+  const observer = replay ? g.killer : 0;
+  const cast = replay?.actors ?? g.actors;
   if (menu) overview();
-  else {
-    camera.position.set(g.p.x, g.p.y + 1.65, g.p.z);
-    camera.rotation.order = "YXZ";
-    camera.rotation.set(g.pitch, g.p.yaw, 0, "YXZ");
+  else if (observer < 0) {
+    camera.position.set(12, 9, 9);
+    camera.lookAt(3, 1, 0);
+  } else {
+    const eye = cast[observer];
+    camera.position.set(eye.x, eye.y + 1.65, eye.z);
+    camera.rotation.set(
+      replay ? replay.actors[observer].pitch : g.pitch,
+      eye.yaw,
+      0,
+      "YXZ",
+    );
   }
-  flash.visible = g.cool > 0.115 && !menu;
-  gun.visible = !menu && !g.riding;
-  gun.position.z = -0.52 + Math.max(0, g.cool) * 0.35;
-  gun.rotation.x = g.loading ? -0.5 : 0;
+  const recoil =
+    replay && observer >= 0
+      ? Math.max(0, 0.15 - (time - replay.actors[observer].shot))
+      : g.cool;
+  flash.visible = recoil > 0.085 && !menu;
+  gun.visible = !menu && observer >= 0 && (replay || !g.riding) ? true : false;
+  gun.position.z = -0.52 + Math.max(0, recoil) * 0.35;
+  gun.rotation.x = !replay && g.loading ? -0.5 : 0;
   let i = 0;
-  for (let a of g.actors.slice(1)) {
-    if (menu || a.hp <= 0) continue;
+  for (const a of cast) {
+    if (menu || a.id === observer || a.hp <= 0) continue;
     for (const [x, y, z, w, h, d, c] of limbs) {
       dummy.position.set(
         a.x + x * Math.cos(a.yaw) + z * Math.sin(a.yaw),
@@ -269,8 +285,8 @@ export function render(g: Game, menu: boolean) {
   if (actors.instanceColor) actors.instanceColor.needsUpdate = true;
   let drops = 0;
   if (!menu)
-    for (const splash of g.splashes) {
-      const age = g.time - splash.time;
+    for (const splash of replay?.splashes ?? g.splashes) {
+      const age = time - splash.time;
       for (let j = 0; j < 5 && drops < 256; j++) {
         let angle = j * 2.4 + splash.x;
         dummy.position.set(
@@ -285,22 +301,24 @@ export function render(g: Game, menu: boolean) {
     }
   droplets.count = drops;
   droplets.instanceMatrix.needsUpdate = true;
-  const fall = Math.max(0, Math.min(1, (g.time - 29.3) / 0.7));
+  const fall = Math.max(0, Math.min(1, (time - 29.3) / 0.7));
   let by = 7.6 - 6.5 * fall * fall;
   bin.position.set(3, by, 0);
-  bin.rotation.z = g.warned && !g.dropped ? 0.045 * Math.sin(g.time * 9) : 0;
+  bin.rotation.z = time >= 25 && time < 30 ? 0.045 * Math.sin(time * 9) : 0;
   cables.forEach((c) => {
     c.position.y = (by + 13) / 2;
     c.scale.y = 13 - by;
   });
-  let t = g.dropped
-    ? "DOWN"
-    : "00:" + String(Math.ceil(tuning.drop - g.time)).padStart(2, "0");
+  let t =
+    time >= 30
+      ? "DOWN"
+      : "00:" + String(Math.ceil(tuning.drop - time)).padStart(2, "0");
   if (t !== prev) {
     timer(t);
     prev = t;
   }
-  bike.position.set(g.bike.x, floor(g.bike.x, g.bike.z), g.bike.z);
-  bike.rotation.y = g.bike.yaw;
+  const vehicle = replay?.bike ?? g.bike;
+  bike.position.set(vehicle.x, floor(vehicle.x, vehicle.z), vehicle.z);
+  bike.rotation.y = vehicle.yaw;
   renderer.render(scene, camera);
 }

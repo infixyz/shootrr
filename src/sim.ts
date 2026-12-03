@@ -1,3 +1,4 @@
+import { ReplayBuffer } from "./replay.ts";
 import { resolveSurvival } from "./survival.ts";
 import { actorHit } from "./hit.ts";
 import { gate, floor, solids, tuning as T } from "./map.ts";
@@ -13,6 +14,19 @@ export type Actor = {
   goal: number;
   target: number;
   stuck: number;
+  style: "cautious" | "aggressive" | "flanker";
+  maneuver: { x: number; z: number; until: number } | null;
+  peek: { x: number; z: number; until: number } | null;
+  decideAt: number;
+  heardAt: number;
+  stepDistance: number;
+  lastShot: number;
+  aimPitch: number;
+  magazine: number;
+  stock: number;
+  readyAt: number;
+  woundedAt: number;
+  sound: { x: number; z: number; time: number } | null;
   route: number[];
 };
 export type Input = {
@@ -20,6 +34,7 @@ export type Input = {
   side: number;
   jump: boolean;
   brake: boolean;
+  quiet?: boolean;
 };
 import { investigate, nodes, updateBot } from "./bots.ts";
 export function clear(
@@ -149,6 +164,9 @@ export function move(a: Actor, dx: number, dz: number, r = 0.4) {
 }
 export class Game {
   actors: Actor[] = [];
+  history = new ReplayBuffer();
+  killer = -1;
+  duelPing: { x: number; z: number; expires: number } | null = null;
   time = 0;
   paused = true;
   dropped = false;
@@ -164,22 +182,33 @@ export class Game {
   cacheUsed = false;
   hurtUntil = 0;
   splashes: { x: number; y: number; z: number; time: number }[] = [];
-  damage(a: Actor, amount: number, x: number, y: number, z: number) {
+  damage(
+    a: Actor,
+    amount: number,
+    x: number,
+    y: number,
+    z: number,
+    source = -1,
+  ) {
+    if (a.hp <= 0) return;
+    a.woundedAt = this.time;
     a.hp = Math.max(0, a.hp - amount);
     this.splashes.push({ x, y, z, time: this.time });
+    if (a === this.p && a.hp === 0) this.killer = source;
     if (a === this.p) this.hurtUntil = this.time + 0.2;
   }
-  useCache() {
+  useCache(user: Actor = this.p) {
     if (
       !gate ||
       this.paused ||
       this.result ||
       this.cacheUsed ||
-      Math.hypot(this.p.x + 8, this.p.z - 9) > 3
+      Math.hypot(user.x + 8, user.z - 9) > 3
     )
       return false;
     this.cacheUsed = true;
-    this.reserve += T.clip * 2;
+    if (user.id) user.stock += T.clip * 2;
+    else this.reserve += T.clip * 2;
     this.noise("bell", -8, 9);
     return true;
   }
@@ -189,6 +218,7 @@ export class Game {
   reveal = "";
   nextReveal = 0;
   constructor(count = 30) {
+    const styleOffset = Math.floor(Math.random() * 3);
     const spawnZ = gate ? 76 : 40;
     for (let i = 0; i <= count; i++) {
       let n =
@@ -220,9 +250,25 @@ export class Game {
         goal: Math.floor((i * nodes.length) / (count + 1)) % nodes.length,
         target: -1,
         stuck: 0,
+        style: (["cautious", "aggressive", "flanker"] as const)[
+          (i + styleOffset) % 3
+        ],
+        peek: null,
+        maneuver: null,
+        decideAt: 0,
+        heardAt: -10,
+        stepDistance: 0,
+        lastShot: -10,
+        aimPitch: 0,
+        magazine: T.clip,
+        stock: T.clip * 6,
+        readyAt: 0,
+        woundedAt: -10,
+        sound: null,
         route: [],
       });
     }
+    this.history.record(this);
   }
   get p() {
     return this.actors[0];
@@ -230,12 +276,48 @@ export class Game {
   get alive() {
     return this.actors.filter((a) => a.hp > 0);
   }
-  noise(type: string, x: number, z: number) {
+  noise(type: string, x: number, z: number, source = -1, radius = 23) {
     this.events.push({ type, x, z });
-    for (const a of this.actors.slice(1))
-      if (a.hp > 0 && Math.hypot(a.x - x, a.z - z) < 23 && a.target < 0) {
+    if (source >= 0) this.actors[source].sound = { x, z, time: this.time };
+    if (radius === 0) return;
+    for (const a of this.actors.slice(1)) {
+      if (
+        a.id === source ||
+        a.hp <= 0 ||
+        a.heardAt + 1.1 > this.time ||
+        Math.hypot(a.x - x, a.z - z) >= radius
+      )
+        continue;
+      if (a.target < 0 || (type === "reload" && a.style === "aggressive")) {
+        a.heardAt = this.time;
         investigate(a, x, z);
+        if (type === "reload" && a.style === "aggressive") {
+          a.decideAt = this.time + 1.2;
+          if (Math.hypot(x - a.x, z - a.z) < 10)
+            a.maneuver = { x, z, until: this.time + 1.2 };
+        }
       }
+    }
+  }
+  step(a: Actor, distance: number, quiet: boolean) {
+    a.stepDistance += distance;
+    if (a.stepDistance < (quiet ? 1.55 : 1.8)) return;
+    a.stepDistance = 0;
+    const surface =
+      !gate && a.x >= -52 && a.x <= -40 && a.z < 0 && a.z > -84
+        ? "metal"
+        : !gate && a.x > 63 && a.x < 79 && a.z < 2 && a.z > -63
+          ? "tunnel"
+          : gate
+            ? "stone"
+            : "gravel";
+    this.noise(
+      (quiet ? "soft-" : "step-") + surface,
+      a.x,
+      a.z,
+      a.id,
+      quiet ? 3 : 13,
+    );
   }
   mount() {
     if (gate || this.paused || this.result) return false;
@@ -269,8 +351,10 @@ export class Game {
       !this.loading &&
       this.reserve > 0 &&
       this.ammo < T.clip
-    )
+    ) {
       this.loading = T.reload;
+      this.noise("reload", this.p.x, this.p.z, 0, 12);
+    }
   }
   fire() {
     if (
@@ -310,7 +394,8 @@ export class Game {
       this.hit = 0.18;
       if (target.hp <= 0) this.kills++;
     }
-    this.noise("shot", p.x, p.z);
+    p.lastShot = this.time;
+    this.noise("shot", p.x, p.z, 0);
   }
   tick(input: Input) {
     if (this.paused || this.result) return;
@@ -328,6 +413,8 @@ export class Game {
         this.ammo += added;
       }
     }
+    const startX = p.x,
+      startZ = p.z;
     let s = Math.sin(p.yaw),
       c = Math.cos(p.yaw),
       l = Math.max(1, Math.hypot(input.forward, input.side));
@@ -351,13 +438,21 @@ export class Game {
       b.x = p.x;
       b.z = p.z;
       if (Math.floor(this.time * 2) !== Math.floor((this.time - dt) * 2))
-        this.noise("engine", b.x, b.z);
+        this.noise("engine", b.x, b.z, 0);
     } else {
       if (input.jump && p.y <= support(p.x, p.z, p.y) + 0.02) p.vy = T.jump;
       move(
         p,
-        ((-s * input.forward + c * input.side) * T.speed * dt) / l,
-        ((-c * input.forward - s * input.side) * T.speed * dt) / l,
+        ((-s * input.forward + c * input.side) *
+          T.speed *
+          (input.quiet ? 0.43 : 1) *
+          dt) /
+          l,
+        ((-c * input.forward - s * input.side) *
+          T.speed *
+          (input.quiet ? 0.43 : 1) *
+          dt) /
+          l,
       );
     }
     for (const a of this.alive) {
@@ -381,8 +476,14 @@ export class Game {
         a.y = g;
         a.vy = 0;
       }
+      if (a.hp <= 0) continue;
+      const x = a.id ? a.x : startX,
+        z = a.id ? a.z : startZ;
       if (a.id) updateBot.call(this, a);
+      if ((a.id || !this.riding) && a.y <= support(a.x, a.z, a.y) + 0.02)
+        this.step(a, Math.hypot(a.x - x, a.z - z), !a.id && !!input.quiet);
     }
     resolveSurvival(this);
+    this.history.record(this);
   }
 }

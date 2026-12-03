@@ -1,7 +1,7 @@
 import { findRoute } from "./routes.ts";
 import { gateNodes, gateLinks } from "./gate.ts";
 import { gate, floor, tuning as T } from "./map.ts";
-import { clear, move, support, type Actor, type Game } from "./sim.ts";
+import { clear, free, move, support, type Actor, type Game } from "./sim.ts";
 export const nodes = gate
   ? gateNodes
   : [
@@ -178,8 +178,59 @@ function visiblePoint(a: Actor, b: Actor) {
       return { x, z, h };
   }
 }
+// Score reachable positions around the last visible threat. Cover needs an
+// actual obstruction at eye height, and the bot must fit along the approach.
+export function chooseManeuver(a: Actor, b: Actor, time: number) {
+  const heading = Math.atan2(b.x - a.x, b.z - a.z);
+  const wounded = time - a.woundedAt < 2;
+  let best = -Infinity;
+  a.maneuver = null;
+  a.peek = null;
+  for (const range of [3, 6, 10])
+    for (let k = 0; k < 8; k++) {
+      const angle = heading + (k * Math.PI) / 4;
+      const dx = Math.sin(angle),
+        dz = Math.cos(angle);
+      let accessible = true,
+        ground = a.y;
+      for (let t = 0.5; t <= range; t += 0.5) {
+        const x = a.x + dx * t,
+          z = a.z + dz * t,
+          y = support(x, z, ground + 0.76);
+        if (Math.abs(y - ground) > 0.76 || !free(x, y, z)) {
+          accessible = false;
+          break;
+        }
+        ground = y;
+      }
+      if (!accessible) continue;
+      const x = a.x + dx * range,
+        z = a.z + dz * range;
+      const tx = b.x - x,
+        ty = b.y - ground,
+        tz = b.z - z,
+        d = Math.hypot(tx, ty, tz);
+      if (d < 1) continue;
+      const hidden =
+        clear(x, ground + 1.6, z, tx / d, ty / d, tz / d, d) < d - 0.4;
+      const side = Math.sin(angle - heading) * (a.id % 2 ? 1 : -1);
+      let score =
+        a.style === "aggressive"
+          ? -Math.abs(d - 7)
+          : a.style === "flanker"
+            ? side * range + (hidden ? 2 : 0)
+            : -range + (hidden ? 18 : 0);
+      if (wounded) score += hidden ? 25 : 0;
+      if (score > best) {
+        best = score;
+        a.maneuver = { x, z, until: time + 2.2 };
+      }
+    }
+  a.decideAt = time + 2.5;
+}
 export function updateBot(this: Game, a: Actor) {
   let dt = T.dt;
+  if (gate && !this.cacheUsed && a.stock < T.clip * 6) this.useCache(a);
   a.wait -= dt;
   if (a.wait <= 0) {
     let best = 46,
@@ -199,31 +250,70 @@ export function updateBot(this: Game, a: Actor) {
     }
     if (found) {
       a.yaw = Math.atan2(a.x - found.x, a.z - found.z);
-      if (a.target === found.id && Math.random() < 0.57) {
-        const point = visiblePoint(a, found);
-        if (point)
+      const point = visiblePoint(a, found)!;
+      a.aimPitch = Math.atan2(
+        found.y + point.h - a.y - 1.65,
+        Math.hypot(point.x - a.x, point.z - a.z),
+      );
+      if (this.time >= a.decideAt) chooseManeuver(a, found, this.time);
+      if (!a.magazine && a.stock && this.time >= a.readyAt) {
+        a.magazine = Math.min(T.clip, a.stock);
+        a.stock -= a.magazine;
+      }
+      if (a.target === found.id && a.magazine > 0 && this.time >= a.readyAt) {
+        a.magazine--;
+        a.lastShot = this.time;
+        this.noise("shot", a.x, a.z, a.id);
+        if (Math.random() < 0.57)
           this.damage(
             found,
-            point.h > 1.4 ? 100 : point.h < 0.7 ? 20 : 26,
+            point.h > 1.4 ? 100 : point.h < 0.7 ? 20 : 38,
             point.x,
             found.y + point.h,
             point.z,
+            a.id,
           );
-        this.noise("shot", a.x, a.z);
+        if (!a.magazine && a.stock) {
+          a.readyAt = this.time + T.reload;
+          this.noise("reload", a.x, a.z, a.id, 12);
+        }
       }
       a.target = found.id;
-    } else a.target = -1;
+    } else {
+      // After breaking sight, peek around the nearer edge using the stored
+      // cover position. Never read the unseen target's current coordinates.
+      if (a.style === "cautious" && a.target >= 0 && a.maneuver) {
+        const m = a.maneuver,
+          side = a.id % 2 ? 1 : -1;
+        for (const sign of [side, -side]) {
+          const x = m.x + Math.cos(a.yaw) * sign * 2.2,
+            z = m.z - Math.sin(a.yaw) * sign * 2.2;
+          if (free(x, support(x, z, a.y + 0.76), z)) {
+            a.peek = { x, z, until: m.until + 1 };
+            break;
+          }
+        }
+      }
+      a.target = -1;
+    }
     a.wait = 0.45 + Math.random() * 0.7;
+  }
+  if (a.peek && a.maneuver && this.time >= a.maneuver.until) {
+    a.maneuver = a.peek;
+    a.peek = null;
+  }
+  if (a.maneuver && this.time < a.maneuver.until) {
+    const dx = a.maneuver.x - a.x,
+      dz = a.maneuver.z - a.z,
+      d = Math.hypot(dx, dz);
+    if (d > 0.25) move(a, (dx / d) * dt * 3.8, (dz / d) * dt * 3.8);
+    return;
   }
   let n = nodes[a.goal],
     dx = n[0] - a.x,
     dz = n[1] - a.z,
     d = Math.hypot(dx, dz);
   if (d < 1 || a.stuck > 1) {
-    if (this.reveal && !a.route.length) {
-      const other = this.actors.find((b) => b !== a && b.hp > 0);
-      if (other) investigate(a, other.x, other.z);
-    }
     if (a.route.length && a.stuck <= 1) {
       a.goal = a.route.shift()!;
       return;

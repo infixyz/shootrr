@@ -22,6 +22,8 @@ let menu = true,
 const dialog = document.querySelector("dialog")!,
   keys = new Set<string>();
 let sheet = "";
+let replayStart: number | null = null;
+let lastReplayShot = -Infinity;
 const tiles = Array.from(
   document.querySelectorAll<HTMLAnchorElement>(".map-tiles a"),
 );
@@ -148,6 +150,38 @@ function tone(
   o.start();
   o.stop(ctx.currentTime + duration);
 }
+let tread: AudioBuffer | undefined;
+function footstep(surface: string, gain: number, pan: number) {
+  if (!ctx || !volume) return;
+  if (!tread) {
+    tread = ctx.createBuffer(
+      1,
+      Math.ceil(ctx.sampleRate * 0.12),
+      ctx.sampleRate,
+    );
+    const samples = tread.getChannelData(0);
+    for (let i = 0; i < samples.length; i++)
+      samples[i] =
+        (Math.random() * 2 - 1) * Math.exp((-6 * i) / samples.length);
+  }
+  const play = (delay: number, level: number) => {
+    const src = ctx!.createBufferSource(),
+      filter = ctx!.createBiquadFilter(),
+      amp = ctx!.createGain(),
+      stereo = ctx!.createStereoPanner();
+    src.buffer = tread!;
+    filter.type = "lowpass";
+    filter.frequency.value =
+      surface === "metal" ? 3500 : surface === "gravel" ? 1800 : 900;
+    amp.gain.value = level * volume;
+    stereo.pan.value = Math.max(-1, Math.min(1, pan));
+    src.connect(filter).connect(amp).connect(stereo).connect(ctx!.destination);
+    src.start(ctx!.currentTime + delay);
+  };
+  play(0, gain);
+  if (surface === "metal") tone(680, 0.14, gain * 0.23, "triangle", pan);
+  if (surface === "tunnel") play(0.105, gain * 0.45);
+}
 function unlock() {
   if (document.pointerLockElement) document.exitPointerLock();
 }
@@ -207,6 +241,8 @@ async function play(reset: boolean) {
   }
   if (reset) {
     g = createGame();
+    replayStart = null;
+    $("recap").hidden = true;
     ambient = 0;
   }
   const captured = await capture;
@@ -229,6 +265,8 @@ function settings() {
   );
 }
 function result() {
+  replayStart = null;
+  $("recap").hidden = true;
   pause();
   show(
     g.result,
@@ -244,6 +282,10 @@ function result() {
 }
 document.addEventListener("click", (e) => {
   switch ((e.target as HTMLElement).closest("button")?.id) {
+    case "skip":
+      result();
+      break;
+    case "again":
     case "deploy":
     case "restart":
       play(true);
@@ -282,6 +324,7 @@ function controls() {
       ["Move", "W A S D"],
       ["Look / fire", "Mouse / LMB"],
       ["Jump / bike brake", "Space"],
+      ["Quiet walk", "Shift"],
       ["Reload", "R"],
       ["Mount / dismount", "E"],
       ["Pause", "Esc"],
@@ -323,6 +366,10 @@ document.addEventListener("mousemove", (e) => {
   }
 });
 document.addEventListener("keydown", (e) => {
+  if (replayStart !== null && e.key === "Escape") {
+    result();
+    return;
+  }
   if (menu && e.key === "?" && !dialog.open) controls();
   if (!g || g.paused) return;
   keys.add(e.code);
@@ -348,8 +395,37 @@ function frame(now: number) {
       side: +keys.has("KeyD") - +keys.has("KeyA"),
       jump: keys.has("Space"),
       brake: keys.has("Space"),
+      quiet: keys.has("ShiftLeft") || keys.has("ShiftRight"),
     });
     acc -= tuning.dt;
+  }
+  if (g.result === "Eliminated" && sheet !== "end") {
+    if (replayStart === null) {
+      replayStart = now;
+      lastReplayShot = -Infinity;
+      g.paused = true;
+      mouse = false;
+      keys.clear();
+      unlock();
+      $("hud").hidden = true;
+      $("recap").hidden = false;
+      $("recap-name").textContent =
+        g.killer < 0
+          ? "Ore bin impact"
+          : g.actors[g.killer].style + " · Bot " + g.killer;
+    }
+    const start = Math.max(0, g.time - 3);
+    const t = Math.min(g.time, start + (now - replayStart) / 1000);
+    const sample = g.history.at(t);
+    render(g, false, sample);
+    const shot = sample.actors[g.killer]?.shot;
+    if (shot !== undefined && shot >= start && shot > lastReplayShot) {
+      tone(150, 0.13, 0.16, "sawtooth");
+      lastReplayShot = shot;
+    }
+    if (now - replayStart >= (g.time - start) * 1000 + 100) result();
+    requestAnimationFrame(frame);
+    return;
   }
   render(g, false);
   if (!menu) {
@@ -357,6 +433,28 @@ function frame(now: number) {
       g.p.x,
       g.p.z,
     ).toUpperCase();
+    $("duel").hidden = !g.reveal || !!g.result;
+    if (!$("duel").hidden) {
+      const c = document
+        .querySelector<HTMLCanvasElement>("#duel canvas")!
+        .getContext("2d")!;
+      c.drawImage($("chart") as HTMLCanvasElement, 0, 0);
+      const sx = gate ? 1.78 : 1.42,
+        sz = gate ? 0.8 : 0.64;
+      const dot = (x: number, z: number, color: string, r: number) => {
+        c.fillStyle = color;
+        c.beginPath();
+        c.arc(160 + x * sx, 72 + z * sz, r, 0, Math.PI * 2);
+        c.fill();
+      };
+      dot(g.p.x, g.p.z, "#e2f2db", 4);
+      const mark = g.duelPing;
+      if (mark && mark.expires > g.time) dot(mark.x, mark.z, "#ffae46", 7);
+      $("duel-key").textContent =
+        mark && mark.expires > g.time
+          ? "WHITE · YOU   GOLD · LAST HEARD"
+          : "WHITE · YOU";
+    }
     $("alive").textContent = g.alive.length + " / 31 ALIVE";
     $("ammo").textContent = g.ammo + " / " + g.reserve;
     $<HTMLProgressElement>("hp-bar").value = Math.max(0, g.p.hp);
@@ -394,6 +492,24 @@ function frame(now: number) {
     }
     for (let e of g.events) {
       let d = Math.hypot(g.p.x - e.x, g.p.z - e.z);
+      const pan =
+        ((e.x - g.p.x) * Math.cos(g.p.yaw) -
+          (e.z - g.p.z) * Math.sin(g.p.yaw)) /
+        Math.max(1, d);
+      if (e.type.startsWith("step-") || e.type.startsWith("soft-")) {
+        const quiet = e.type.startsWith("soft-");
+        if (d < (quiet ? 4 : 17))
+          footstep(
+            e.type.split("-")[1],
+            (quiet ? 0.13 : 0.42) / (1 + d * 0.3),
+            pan,
+          );
+        continue;
+      }
+      if (e.type === "reload") {
+        if (d < 13) tone(500, 0.08, 0.12 / (1 + d * 0.25), "square", pan);
+        continue;
+      }
       tone(
         e.type === "bell"
           ? 840
@@ -405,7 +521,7 @@ function frame(now: number) {
         e.type === "bell" ? 1.1 : e.type === "impact" ? 0.65 : 0.13,
         0.22 / (1 + d * 0.12),
         e.type === "bell" ? "sine" : "sawtooth",
-        (e.x - g.p.x) / 20,
+        pan,
       );
     }
     g.events = [];
