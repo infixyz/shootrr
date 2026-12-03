@@ -268,3 +268,27 @@ dialog button {
     opacity: 0.48;
   }
 }
+
+.race-choice {
+  display: inline-flex;
+  gap: 3px;
+  padding: 4px;
+  background: #172a26eb;
+  border: 1px solid #a1a997;
+  border-radius: 4px;
+}
+.race-choice a {
+  padding: 9px 18px;
+  font:
+    bold 15px Arial,
+    sans-serif;
+  color: #f7efda;
+  border-radius: 2px;
+}
+.race-choice a[aria-current="page"] {
+  background: #ffd396;
+  color: #26332e;
+}
+#pit-status[hidden] {
+  display: none;
+}

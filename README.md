@@ -1,6 +1,6 @@
 # SHOOTR + RACRR
 
-Two single-player desktop-browser games share an arcade menu. Choose **SHOOTR** for the existing Survival map picker or **RACRR** to race the Quarry Grand Prix.
+Two single-player desktop-browser games share an arcade menu. Choose **SHOOTR** for the existing Survival map picker or **RACRR** to choose car or bike racing.
 
 ## Play on your PC
 
@@ -17,6 +17,10 @@ Open the address printed by Vite and select a game. SHOOTR captures the mouse wh
 Choose 1–99 laps and race 19 computer drivers in equal open-wheel cars. Steering eases in on a keypress and unwinds on release. Brake before tight bends and roll back onto the throttle as the road opens. Accelerating or boosting under heavy cornering load reduces steering grip and carries the car wider. The upper-right speedometer reads km/h. Use W or Up to accelerate, hold S or Down to brake and then reverse, and A/D or Left/Right to steer. Press Shift or Space for a 2.4-second boost. It takes 11 seconds to recharge once the burst ends. Esc pauses the race. Impacts cause damage according to the closing speed into the other car or barrier. Damage cuts available power and top speed progressively for all 20 cars. At 25%, 50% and 75% damage, about 95%, 85% and 63% of top speed remain. At 100% damage the car can still finish or pit for repairs. Its speed is capped at 25% of normal top speed (58.5 km/h) and boost is unavailable until repaired. Bots check projected gaps ahead, alongside and behind before passing. Below 20% health, the outer edges pulse red. Press P to request or cancel a pit stop. On the next approach to the garage straight, the car enters the marked pit lane automatically, stops in its box, and rejoins the circuit. Box time runs from 0.4 to 2.2 seconds, adding 0.18 seconds per 10% damage.
 
 The race tests exercise the starting grid, lights, pause, boost recharge, car contact and race classification. Browser checks exercised both launcher routes, driving, boosting, pausing, finishing and restarting.
+
+## RACRR · Beacon Coast GP
+
+Select **Bike race** in the RACRR paddock to race 19 riders around the 4.15 km Beacon Coast circuit. W accelerates, S brakes, and A/D roll the bike into a lean. Arrow keys also work. Brake before turn-in and tuck behind a rival on a straight to benefit from its slipstream. Shift or Space activates a rechargeable wheelie boost with reduced steering authority. Bike-to-bike or barrier contact throws the rider off. After three seconds of race time, the rider remounts at the crash distance in a clear lane where available, with brief collision protection. Pause freezes recovery.
 
 ## SHOOTR controls
 

@@ -195,3 +195,50 @@ test("powered corners reduce acceleration and pushing beyond grip takes the car 
     lifted = run(bend, 48, false, 15);
   assert.ok(Math.abs(powered.lane) > Math.abs(lifted.lane) + 0.1);
 });
+test("Beacon Coast is a larger circuit with a complete 20-bike race", () => {
+  const race = new Race(1, true);
+  assert.ok(race.course.length > length * 3.5);
+  assert.equal(race.cars.length, 20);
+  for (let i = 0; i < 60 * 180 && !race.done; i++)
+    race.step(race.ai(race.player));
+  assert.ok(race.done && race.player.s >= race.course.length);
+});
+test("bike contact unseats both riders for 180 unpaused ticks and allows a safe remount", () => {
+  const r = new Race(1, true),
+    p = r.player,
+    rival = r.cars[0];
+  r.lights = 0;
+  Object.assign(p, { s: 500, lane: 2, v: 40 });
+  Object.assign(rival, { s: 501, lane: 2, v: 37 });
+  r.contact(p, rival);
+  assert.equal(p.fallTicks, 180);
+  assert.equal(rival.fallTicks, 180);
+  r.paused = true;
+  r.step(coast);
+  assert.equal(p.fallTicks, 180);
+  r.paused = false;
+  for (let i = 0; i < 179; i++) r.step(coast);
+  assert.equal(p.fallTicks, 1);
+  assert.equal(p.s, 500);
+  r.step(coast);
+  assert.equal(p.fallTicks, 0);
+  assert.ok(p.protectedTicks);
+  assert.notEqual(p.lane, rival.lane);
+});
+test("bike boost lifts the front wheel, increases speed and ends on a barrier hit", () => {
+  const r = new Race(1, true),
+    normal = new Race(1, true);
+  for (const race of [r, normal]) {
+    race.lights = 0;
+    Object.assign(race.player, { s: 200, lane: 0, v: 48 });
+  }
+  for (let i = 0; i < 24; i++) {
+    r.step({ ...coast, gas: true, boost: true });
+    normal.step({ ...coast, gas: true });
+  }
+  assert.ok(r.player.v > normal.player.v + 3 && r.player.wheelie > 0.9);
+  Object.assign(r.player, { lane: 9.2, angle: 0.4 });
+  r.step(coast);
+  assert.equal(r.player.fallTicks, 180);
+  assert.equal(r.player.boostLeft, 0);
+});

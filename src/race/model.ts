@@ -1,4 +1,4 @@
-import { track, length, halfWidth, pit, pitLane } from "./track.ts";
+import { quarry, headland, halfWidth, pit, pitLane } from "./track.ts";
 export const dt = 1 / 60,
   laps = 3,
   boostTime = 2.4,
@@ -25,6 +25,10 @@ export type Car = {
   entryLane: number;
   serviceLeft: number;
   serviced: boolean;
+  fallTicks: number;
+  protectedTicks: number;
+  lean: number;
+  wheelie: number;
   skid: number;
   finish: number;
   nextLine: number;
@@ -72,7 +76,11 @@ export class Race {
   paused = false;
   done = false;
   laps: number;
-  constructor(lapCount = laps) {
+  bike: boolean;
+  course: typeof quarry;
+  constructor(lapCount = laps, bike = false) {
+    this.bike = bike;
+    this.course = bike ? headland : quarry;
     this.laps = Number.isFinite(lapCount)
       ? clamp(Math.round(lapCount), 1, 99)
       : laps;
@@ -93,6 +101,10 @@ export class Race {
         entryLane: 0,
         serviceLeft: 0,
         serviced: false,
+        fallTicks: 0,
+        protectedTicks: 0,
+        lean: 0,
+        wheelie: 0,
         skid: 0,
         finish: 0,
         nextLine: 0,
@@ -115,6 +127,7 @@ export class Race {
     );
   }
   ai(c: Car): Drive {
+    const { track, length } = this.course;
     const here = track(c.s),
       ahead = track(c.s + Math.max(14, c.v * 0.85));
     // Open the entry, then aim for the inside once the turn develops.
@@ -123,7 +136,7 @@ export class Race {
     const nearby = [];
     let trafficLimit = Infinity;
     for (const rival of this.cars) {
-      if (rival === c || rival.finish) continue;
+      if (rival === c || rival.finish || rival.fallTicks) continue;
       const gap =
         ((((rival.s - c.s + length / 2) % length) + length) % length) -
         length / 2;
@@ -207,15 +220,40 @@ export class Race {
       this.lights = Math.max(0, this.lights - dt);
       return;
     }
+    const { track, length } = this.course;
     this.time += dt;
     for (const c of this.cars) {
       c.prevS = c.s;
       c.prevLane = c.lane;
       c.prevAngle = c.angle;
       if (c.finish) continue;
+      if (c.fallTicks) {
+        if (--c.fallTicks === 0) {
+          const lanes = [0, -2.8, 2.8, -5.6, 5.6];
+          const clear = (lane: number) =>
+            this.cars.every(
+              (other) =>
+                other === c ||
+                other.finish ||
+                other.fallTicks ||
+                Math.abs(
+                  ((((other.s - c.s) % length) + 1.5 * length) % length) -
+                    length / 2,
+                ) > 8 ||
+                Math.abs(other.lane - lane) > 1.4,
+            );
+          c.lane = lanes.find(clear) ?? 0;
+          c.prevLane = c.lane;
+          c.angle = c.prevAngle = c.steering = c.lean = 0;
+          c.protectedTicks = 75;
+        }
+        continue;
+      }
+      c.protectedTicks = Math.max(0, c.protectedTicks - 1);
       const limp = c.damage >= 100;
       if (limp) c.boostLeft = 0;
-      if (c !== this.player && c.damage >= 48) c.pitRequested = true;
+      if (!this.bike && c !== this.player && c.damage >= 48)
+        c.pitRequested = true;
       if (c.pitOrigin !== null && c.serviceLeft > 0) {
         const used = Math.min(dt, c.serviceLeft);
         c.damage *= 1 - used / c.serviceLeft;
@@ -241,24 +279,58 @@ export class Race {
       const boosting = c.boostLeft > 0;
       if (boosting) c.boostLeft = Math.max(0, c.boostLeft - dt);
       else c.charge = Math.min(1, c.charge + dt / recharge);
+      if (this.bike) {
+        c.wheelie += ((boosting ? 1 : 0) - c.wheelie) * (1 - Math.exp(-8 * dt));
+        const leanTarget = clamp(
+          Math.atan(
+            (p.k * c.v * c.v + cmd.steer * Math.min(c.v, 32) * 0.5) / 22,
+          ),
+          -0.99,
+          0.99,
+        );
+        c.lean += (leanTarget - c.lean) * (1 - Math.exp(-5 * dt));
+      }
+      const drafting =
+        this.bike &&
+        this.cars.some((other) => {
+          if (
+            other === c ||
+            other.finish ||
+            other.fallTicks ||
+            Math.abs(other.lane - c.lane) > 1.25
+          )
+            return false;
+          const gap = (((other.s - c.s) % length) + length) % length;
+          return gap > 2.6 && gap < 18;
+        });
       const load = cornerLoad(p.k, c.v, c.lane);
       const power = cmd.brake ? 0 : boosting ? 1.5 : Number(cmd.gas);
-      const grip = cornerGrip(load, power);
+      const balance = this.bike
+        ? Math.min(1, Math.abs(Math.atan((p.k * c.v * c.v) / 22) - c.lean))
+        : 0;
+      const grip = cornerGrip(load, power) * (1 - 0.24 * balance);
       const traction = 1 / (1 + 0.23 * load * load);
       const damageFraction = c.damage / 100;
       const condition = 1 - 0.15 * damageFraction - 0.6 * damageFraction ** 3;
-      const speedLimit = (boosting ? 81 : normalTopSpeed) * condition;
+      const speedLimit =
+        (this.bike ? (boosting ? 93 : 78) : boosting ? 81 : normalTopSpeed) *
+        condition;
       if (c.pitOrigin === null) {
-        const reverse = c === this.player && cmd.brake && !cmd.gas && c.v <= 0;
+        const reverse =
+          !this.bike && c === this.player && cmd.brake && !cmd.gas && c.v <= 0;
         const drive = reverse
           ? -6 * condition
-          : ((cmd.gas ? 17 : 0) + (boosting && !cmd.brake ? 15 : 0)) *
+          : ((cmd.gas ? (this.bike ? 22 : 17) : 0) +
+              (boosting && !cmd.brake ? 15 : 0)) *
               condition *
               traction -
             (cmd.brake && c.v > 0 ? 33 : 0);
         const grade = drive !== 0 || c.v !== 0 ? 4 * p.slope : 0;
         const powered = c.v + (drive - grade) * dt;
-        const drag = (1.2 + 0.0035 * c.v * c.v) * dt;
+        const drag =
+          (1.2 +
+            (this.bike ? (drafting ? 0.00245 : 0.003) : 0.0035) * c.v * c.v) *
+          dt;
         const signed =
           Math.sign(powered) * Math.max(0, Math.abs(powered) - drag);
         c.v = clamp(
@@ -287,15 +359,20 @@ export class Race {
           c.pitRequested = false;
         }
       } else {
-        const response = 7.5;
+        const response = this.bike ? 4.7 : 7.5;
         c.steering += (cmd.steer - c.steering) * (1 - Math.exp(-response * dt));
         const desired =
-          c.steering * steeringRange(c.v) * grip + cornerDrift(p.k, load, grip);
+          c.steering * steeringRange(c.v) * grip * (1 - 0.45 * c.wheelie) +
+          cornerDrift(p.k, load, grip);
         c.angle +=
           (desired - c.angle) * (1 - Math.exp(-(c.skid > 0 ? 2 : 8) * dt));
         c.lane += Math.sin(c.angle) * c.v * dt;
         if (Math.abs(c.lane) > halfWidth + 0.65) {
           c.lane = Math.sign(c.lane) * (halfWidth + 0.65);
+          if (this.bike) {
+            this.fall(c);
+            continue;
+          }
           const normalSpeed = Math.abs(c.v * Math.sin(c.angle));
           if (c.impact <= 0) {
             damageFromImpact(c, normalSpeed);
@@ -315,7 +392,7 @@ export class Race {
             );
         c.s += (Math.cos(c.angle) * c.v * dt) / Math.max(0.7, 1 - c.lane * p.k);
         const line = Math.ceil((last - pit.entry) / length) * length;
-        if (c.pitRequested && c.s >= line + pit.entry) {
+        if (!this.bike && c.pitRequested && c.s >= line + pit.entry) {
           c.pitOrigin = line;
           c.entryLane = c.lane;
           c.serviced = false;
@@ -339,15 +416,34 @@ export class Race {
       for (let j = i + 1; j < 20; j++) this.contact(this.cars[i], this.cars[j]);
     this.done = this.player.finish > 0;
   }
+  private fall(c: Car) {
+    if (c.protectedTicks) return;
+    c.fallTicks = 180;
+    c.v = c.wheelie = c.boostLeft = 0;
+    c.impact = 0.3;
+  }
   contact(a: Car, b: Car) {
+    const { length } = this.course;
     if (a.finish || b.finish || a.pitOrigin !== null || b.pitOrigin !== null)
       return;
     const ds =
         ((((b.s - a.s + length / 2) % length) + length) % length) - length / 2,
       dl = b.lane - a.lane;
-    const lateral = 1.98 - Math.abs(dl),
-      longitudinal = 4.45 - Math.abs(ds);
+    const lateral = (this.bike ? 0.94 : 1.98) - Math.abs(dl),
+      longitudinal = (this.bike ? 2.55 : 4.45) - Math.abs(ds);
     if (lateral <= 0 || longitudinal <= 0) return;
+    if (this.bike) {
+      if (
+        !a.fallTicks &&
+        !b.fallTicks &&
+        !a.protectedTicks &&
+        !b.protectedTicks
+      ) {
+        this.fall(a);
+        this.fall(b);
+      }
+      return;
+    }
     const fresh = !a.impact && !b.impact;
     if (longitudinal < lateral) {
       const front = ds >= 0 ? b : a,

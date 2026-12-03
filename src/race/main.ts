@@ -1,9 +1,19 @@
 import "./style.css";
 import { Race, dt } from "./model.ts";
-import { length, track } from "./track.ts";
+import { bike, course, eventName } from "./event.ts";
+const { length, track } = course;
 import { draw, colors } from "./view.ts";
 const $ = (id: string) => document.getElementById(id)!;
-let race = new Race(),
+$(bike ? "bikes" : "cars").setAttribute("aria-current", "page");
+if (bike) {
+  document.title = "RACRR — Beacon Coast GP";
+  $("event-title").innerHTML = "BEACON<br>COAST GP<span>.</span>";
+  $("event-grid").textContent =
+    "20 riders · " + (length / 1000).toFixed(1) + " km coastal circuit";
+  $("sheet-event").textContent = "RACRR / BEACON COAST GP";
+  $("pit-status").hidden = true;
+}
+let race = new Race(undefined, bike),
   running = false,
   last = performance.now(),
   acc = 0,
@@ -14,7 +24,9 @@ const keys = new Set<string>(),
 const path = new Path2D();
 function coords(s: number) {
   const p = track(s);
-  return [13 + p.x * 0.5, 60 + p.z * 0.33];
+  return bike
+    ? [14 + p.x * 0.116, 65 + p.z * 0.097]
+    : [13 + p.x * 0.5, 60 + p.z * 0.33];
 }
 for (let i = 0; i <= 200; i++) {
   const [x, y] = coords((length * i) / 200);
@@ -54,7 +66,7 @@ function sheet(title: string, detail: string, actions: [string, string][]) {
   if (!dialog.open) dialog.showModal();
 }
 function start() {
-  race = new Race(Number(($("laps") as HTMLInputElement).value));
+  race = new Race(Number(($("laps") as HTMLInputElement).value), bike);
   lastImpact = 0;
   $("dash").classList.remove("critical");
   running = true;
@@ -71,7 +83,7 @@ function pause() {
   race.paused = true;
   keys.clear();
   void audio?.suspend();
-  sheet("Race paused", "Quarry Grand Prix", [
+  sheet("Race paused", eventName, [
     ["resume", "Resume"],
     ["restart", "Restart"],
     ["exit", "Arcade"],
@@ -93,7 +105,9 @@ document.addEventListener("click", (e) => {
     case "help":
       sheet(
         "Controls",
-        "W / ↑   Accelerate\nS / ↓   Brake / reverse\nA D / ← →   Steer\nShift or Space   Boost when charged\nP   Request or cancel a pit stop on the next approach\nEsc   Pause",
+        bike
+          ? "W / ↑   Accelerate\nS / ↓   Brake before turn-in\nA D / ← →   Lean and steer\nShift or Space   Wheelie boost\nCollision   Remount in 3 seconds\nEsc   Pause"
+          : "W / ↑   Accelerate\nS / ↓   Brake / reverse\nA D / ← →   Steer\nShift or Space   Boost when charged\nP   Request or cancel a pit stop on the next approach\nEsc   Pause",
         [["back", "Back"]],
       );
       break;
@@ -118,7 +132,12 @@ document.addEventListener("keydown", (e) => {
   }
   if (running && !dialog.open) {
     e.preventDefault();
-    if (e.code === "KeyP" && !e.repeat && race.player.pitOrigin === null)
+    if (
+      !bike &&
+      e.code === "KeyP" &&
+      !e.repeat &&
+      race.player.pitOrigin === null
+    )
       race.player.pitRequested = !race.player.pitRequested;
     keys.add(e.code);
   }
@@ -174,7 +193,9 @@ function frame(now: number) {
       c.damage >= 100
         ? "LIMP MODE · 25% SPEED"
         : c.boostLeft > 0
-          ? "BOOST ACTIVE"
+          ? bike
+            ? "WHEELIE BOOST"
+            : "BOOST ACTIVE"
           : c.charge >= 1
             ? "BOOST READY · SHIFT"
             : "CHARGING " + Math.floor(c.charge * 100) + "%";
@@ -186,9 +207,14 @@ function frame(now: number) {
         : race.time < 1
           ? "GO"
           : "";
-    $("condition").textContent = "DAMAGE " + c.damage.toFixed(1) + "%";
-    $("pit-status").textContent =
-      c.serviceLeft > 0
+    $("condition").textContent = bike
+      ? c.fallTicks
+        ? "REMOUNT IN " + (c.fallTicks / 60).toFixed(1) + " s"
+        : "LEAN " + Math.round((Math.abs(c.lean) * 180) / Math.PI) + "°"
+      : "DAMAGE " + c.damage.toFixed(1) + "%";
+    $("pit-status").textContent = bike
+      ? ""
+      : c.serviceLeft > 0
         ? "REPAIR · " + c.serviceLeft.toFixed(1) + "s"
         : c.pitOrigin !== null
           ? "PIT LIMITER"
@@ -198,7 +224,7 @@ function frame(now: number) {
     $("dash").classList.toggle("critical", c.damage > 80);
     if (engine && audio && gain) {
       engine.frequency.setTargetAtTime(
-        45 +
+        (bike ? 85 : 45) +
           (Math.abs(c.v) % 14) * 4 +
           Math.abs(c.v) * 0.68 +
           (c.boostLeft ? 24 : 0),

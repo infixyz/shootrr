@@ -1,7 +1,7 @@
 import { Curve, Vector3 } from "three";
 // Quarry GP starts on the pit straight, climbs through the esses and doubles
 // back around the hairpin before the sweeping return to the grandstand.
-const controls = [
+const quarryPoints = [
   [0, 0, 70],
   [0, 0, 10],
   [0, 0, -48],
@@ -32,10 +32,13 @@ const controls = [
 // A periodic cubic B-spline keeps both tangent and curvature continuous,
 // including the join on the pit straight.
 class Circuit extends Curve<Vector3> {
-  constructor() {
+  points: number[][];
+  constructor(points: number[][]) {
     super();
+    this.points = points;
   }
   getPoint(t: number, target = new Vector3()) {
+    const controls = this.points;
     const segment = t * controls.length;
     const i = Math.floor(segment),
       u = segment - i;
@@ -57,45 +60,80 @@ class Circuit extends Curve<Vector3> {
     return target;
   }
 }
-const curve = new Circuit();
-curve.arcLengthDivisions = 3000;
-export const length = curve.getLength(),
-  halfWidth = 8.4;
-const count = 1200,
-  interval = length / count,
-  points = curve.getSpacedPoints(count);
-const samples = points.slice(0, -1).map((p, i) => {
-  const next = points[(i + 1) % count],
-    prev = points[(i + count - 1) % count],
-    t = next.clone().sub(prev).normalize();
-  return { x: p.x, y: p.y, z: p.z, tx: t.x, tz: t.z, slope: t.y, k: 0 };
-});
-for (let i = 0; i < count; i++) {
-  const a = samples[(i + count - 1) % count],
-    b = samples[(i + 1) % count];
-  samples[i].k =
-    Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz) /
-    (2 * interval);
-}
-export function track(s: number, lane = 0) {
-  const u = (((s % length) + length) % length) / interval,
-    i = Math.floor(u) % count,
-    f = u - Math.floor(u),
-    a = samples[i],
-    b = samples[(i + 1) % count];
-  const tx = a.tx + (b.tx - a.tx) * f,
-    tz = a.tz + (b.tz - a.tz) * f;
-  return {
-    x: a.x + (b.x - a.x) * f - tz * lane,
-    y: a.y + (b.y - a.y) * f,
-    z: a.z + (b.z - a.z) * f + tx * lane,
-    tx,
-    tz,
-    slope: a.slope + (b.slope - a.slope) * f,
-    k: a.k + (b.k - a.k) * f,
-  };
-}
+function makeCourse(pointsData: number[][], count: number) {
+  const curve = new Circuit(pointsData);
+  curve.arcLengthDivisions = 3000;
+  const length = curve.getLength();
+  const interval = length / count,
+    points = curve.getSpacedPoints(count);
+  const samples = points.slice(0, -1).map((p, i) => {
+    const next = points[(i + 1) % count],
+      prev = points[(i + count - 1) % count],
+      t = next.clone().sub(prev).normalize();
+    return { x: p.x, y: p.y, z: p.z, tx: t.x, tz: t.z, slope: t.y, k: 0 };
+  });
+  for (let i = 0; i < count; i++) {
+    const a = samples[(i + count - 1) % count],
+      b = samples[(i + 1) % count];
+    samples[i].k =
+      Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz) /
+      (2 * interval);
+  }
+  function track(s: number, lane = 0) {
+    const u = (((s % length) + length) % length) / interval,
+      i = Math.floor(u) % count,
+      f = u - Math.floor(u),
+      a = samples[i],
+      b = samples[(i + 1) % count];
+    const tx = a.tx + (b.tx - a.tx) * f,
+      tz = a.tz + (b.tz - a.tz) * f;
+    return {
+      x: a.x + (b.x - a.x) * f - tz * lane,
+      y: a.y + (b.y - a.y) * f,
+      z: a.z + (b.z - a.z) * f + tx * lane,
+      tx,
+      tz,
+      slope: a.slope + (b.slope - a.slope) * f,
+      k: a.k + (b.k - a.k) * f,
+    };
+  }
 
+  return { track, length };
+}
+export const halfWidth = 8.4;
+export const quarry = makeCourse(quarryPoints, 1200);
+export const { track, length } = quarry;
+export const headland = makeCourse(
+  [
+    [0, 12, 0],
+    [0, 12, -220],
+    [75, 18, -480],
+    [290, 39, -590],
+    [395, 49, -520],
+    [430, 58, -389],
+    [574, 62, -382],
+    [655, 59, -517],
+    [797, 54, -569],
+    [937, 45, -471],
+    [1010, 31, -278],
+    [1080, 14, -100],
+    [1220, 8, -25],
+    [1270, 7, 79],
+    [1145, 10, 160],
+    [953, 18, 108],
+    [847, 28, 186],
+    [799, 32, 339],
+    [665, 42, 455],
+    [479, 37, 435],
+    [320, 26, 320],
+    [246, 17, 378],
+    [260, 13, 491],
+    [161, 12, 565],
+    [27, 12, 510],
+    [0, 12, 286],
+  ],
+  3600,
+);
 // Distances are relative to the start line on the garage straight.
 export const pit = {
   entry: -108,
