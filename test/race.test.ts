@@ -257,7 +257,7 @@ test("bike boost lifts the front wheel, increases speed and ends on a barrier hi
     normal.step({ ...coast, gas: true });
   }
   assert.ok(r.player.v > normal.player.v + 3 && r.player.wheelie > 0.9);
-  Object.assign(r.player, { lane: 9.2, angle: 0.4 });
+  Object.assign(r.player, { lane: 9.85, angle: 0.4 });
   r.step(coast);
   assert.equal(r.player.fallTicks, 180);
   assert.equal(r.player.boostLeft, 0);
@@ -396,4 +396,18 @@ test("new leader immediately sheds boosted speed and wheelie, including while bo
         assert.equal(racer.charge, 0.5);
       }
     }
+});
+
+test("leaning either way on the Beacon Coast straight leaves room to release and recover", () => {
+  for (const side of [-1, 1]) {
+    const race = new RaceModel(2, true, () => 0);
+    race.lights = 0;
+    const p = race.player;
+    Object.assign(p, { s: 20, lane: 2.8 * side, v: 74 });
+    for (let tick = 0; tick < 90; tick++) {
+      race.step({ ...coast, gas: true, steer: tick < 45 ? side : 0 });
+      assert.equal(p.fallTicks, 0);
+    }
+    assert.ok(p.lane * side > 4 && Math.abs(p.lane) < 8.4);
+  }
 });

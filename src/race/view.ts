@@ -1,5 +1,11 @@
 import * as T from "three";
-import { halfWidth, pit, pitLane } from "./track.ts";
+import {
+  barrierOffset,
+  barrierWidth,
+  halfWidth,
+  pit,
+  pitLane,
+} from "./track.ts";
 import { bike, course } from "./event.ts";
 const { track, length } = course;
 import type { Race } from "./model.ts";
@@ -140,7 +146,7 @@ for (let side of [-1, 1]) {
         (local >= pit.merge - 2 && local <= pit.exit + 2))
     )
       continue;
-    roadside(s, side * 10.6, 0.65, 0.86, 4.2, "#aaa99a");
+    roadside(s, side * barrierOffset, barrierWidth, 0.86, 4.2, "#aaa99a");
   }
 }
 let seed = 31134;

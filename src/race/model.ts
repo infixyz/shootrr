@@ -1,4 +1,11 @@
-import { quarry, headland, halfWidth, pit, pitLane } from "./track.ts";
+import {
+  quarry,
+  headland,
+  bikeWallLimit,
+  halfWidth,
+  pit,
+  pitLane,
+} from "./track.ts";
 export const dt = 1 / 60,
   laps = 3,
   boostTime = 2.4,
@@ -42,8 +49,15 @@ export type Car = {
 };
 const clamp = (v: number, min: number, max: number) =>
   Math.max(min, Math.min(max, v));
-function steeringRange(speed: number) {
-  return 0.49 / (1 + Math.abs(speed) / 62);
+function steeringRange(speed: number, bike: boolean, load: number) {
+  const range = 0.49 / (1 + Math.abs(speed) / 62);
+  if (!bike) return range;
+  // On fast straights, a keypress should change lanes progressively.
+  // Blend back to full steering authority as cornering demand builds.
+  const straightRange = Math.atan2(6, Math.max(1, Math.abs(speed)));
+  return (
+    range - Math.max(0, range - straightRange) * (1 - clamp(load / 0.6, 0, 1))
+  );
 }
 // Lateral demand rises with speed squared. Driving the rear wheels takes
 // some grip away from cornering, especially during a boost.
@@ -255,7 +269,7 @@ export class Race {
     // travelling sideways while a new steering command takes effect.
     const projectedLane = c.lane + (rider ? Math.sin(c.angle) * c.v * 0.25 : 0);
     const desiredAngle = clamp(
-      (target - projectedLane) / Math.max(7, c.v * 0.36),
+      (target - projectedLane) / Math.max(7, c.v * (rider ? 0.5 : 0.36)),
       -0.4,
       0.4,
     );
@@ -264,7 +278,7 @@ export class Race {
       brake: c.v > limit + 1.4,
       steer: clamp(
         (desiredAngle - cornerDrift(here.k, load, grip)) /
-          (steeringRange(c.v) * grip * (1 - 0.45 * c.wheelie)),
+          (steeringRange(c.v, this.bike, load) * grip * (1 - 0.45 * c.wheelie)),
         -1,
         1,
       ),
@@ -394,7 +408,8 @@ export class Race {
       const balance = this.bike
         ? Math.min(1, Math.abs(Math.atan((p.k * c.v * c.v) / 22) - c.lean))
         : 0;
-      const grip = cornerGrip(load, power) * (1 - 0.24 * balance);
+      const grip =
+        cornerGrip(load, power) * (1 - 0.24 * balance * Math.min(1, load));
       const traction = 1 / (1 + 0.23 * load * load);
       const condition = powerCondition(c);
       const speedLimit =
@@ -444,16 +459,20 @@ export class Race {
           c.pitRequested = false;
         }
       } else {
-        const response = this.bike ? 4.7 : 7.5;
+        const response = this.bike && cmd.steer !== 0 ? 4.7 : 7.5;
         c.steering += (cmd.steer - c.steering) * (1 - Math.exp(-response * dt));
         const desired =
-          c.steering * steeringRange(c.v) * grip * (1 - 0.45 * c.wheelie) +
+          c.steering *
+            steeringRange(c.v, this.bike, load) *
+            grip *
+            (1 - 0.45 * c.wheelie) +
           cornerDrift(p.k, load, grip);
         c.angle +=
           (desired - c.angle) * (1 - Math.exp(-(c.skid > 0 ? 2 : 8) * dt));
         c.lane += Math.sin(c.angle) * c.v * dt;
-        if (Math.abs(c.lane) > halfWidth + 0.65) {
-          c.lane = Math.sign(c.lane) * (halfWidth + 0.65);
+        const wallLimit = this.bike ? bikeWallLimit : halfWidth + 0.65;
+        if (Math.abs(c.lane) > wallLimit) {
+          c.lane = Math.sign(c.lane) * wallLimit;
           if (this.bike) {
             this.fall(c);
             continue;

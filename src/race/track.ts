@@ -101,6 +101,9 @@ function makeCourse(pointsData: number[][], count: number) {
   return { track, length };
 }
 export const halfWidth = 8.4;
+export const barrierOffset = 10.6,
+  barrierWidth = 0.65;
+export const bikeWallLimit = barrierOffset - barrierWidth / 2 - 0.47;
 export const quarry = makeCourse(quarryPoints, 1200);
 export const { track, length } = quarry;
 export const headland = makeCourse(
