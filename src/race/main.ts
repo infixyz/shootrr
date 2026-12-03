@@ -223,13 +223,15 @@ function frame(now: number) {
     $("energy").textContent =
       c.damage >= 100
         ? "LIMP MODE · 25% SPEED"
-        : c.boostLeft > 0
-          ? bike
-            ? "WHEELIE BOOST · " + c.boostLeft.toFixed(1) + "s"
-            : "BOOST · " + c.boostLeft.toFixed(1) + "s"
-          : c.charge >= 1
-            ? "BOOST READY · SHIFT"
-            : "CHARGING " + Math.floor(c.charge * 100) + "%";
+        : pos === 1
+          ? "BOOST LOCKED · P1"
+          : c.boostLeft > 0
+            ? bike
+              ? "WHEELIE BOOST · " + c.boostLeft.toFixed(1) + "s"
+              : "BOOST · " + c.boostLeft.toFixed(1) + "s"
+            : c.charge >= 1
+              ? "BOOST READY · SHIFT"
+              : "CHARGING " + Math.floor(c.charge * 100) + "%";
     $("meter").style.width =
       100 * (c.boostLeft > 0 ? c.boostLeft / c.boostDuration : c.charge) + "%";
     $("signal").textContent =

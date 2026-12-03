@@ -37,6 +37,7 @@ test("boost runs one burst and cannot activate while recharging", () => {
   r.lights = 0;
   const c = r.player;
   c.s = 100;
+  r.cars[0].s = 300;
   r.step({ ...coast, gas: true, boost: true });
   assert.ok(c.boostLeft > 2 && c.charge === 0);
   for (let i = 0; i < Math.ceil(boostTime / dt) + 2; i++) r.step(coast);
@@ -248,6 +249,7 @@ test("bike boost lifts the front wheel, increases speed and ends on a barrier hi
     normal = new Race(1, true);
   for (const race of [r, normal]) {
     race.lights = 0;
+    race.cars[0].s = 400;
     Object.assign(race.player, { s: 200, lane: 0, v: 48 });
   }
   for (let i = 0; i < 24; i++) {
@@ -294,6 +296,7 @@ test("corner risk rises with overspeed and boost, and a risky bend can go either
         if (Math.abs(r.course.track(s).k) > Math.abs(r.course.track(bend).k))
           bend = s;
       r.lights = 0;
+      r.cars[0].s = bend + 30;
       Object.assign(r.player, { s: bend, v: 78, lane: 0 });
       r.step({ ...coast, gas: true, boost: true });
       assert.equal((bike ? r.player.fallTicks : r.player.skid) > 0, roll === 0);
@@ -346,5 +349,25 @@ test("catch-up boost requires more than three seconds of race progress behind th
       r.step(coast);
       assert.equal(r.player.boostDuration, duration);
     }
+  }
+});
+
+test("P1 cannot boost, and taking P1 ends an active burst", () => {
+  for (const bike of [false, true]) {
+    const r = new Race(2, bike);
+    r.lights = 0;
+    const p = r.player,
+      rival = r.cars[0];
+    Object.assign(p, { s: 100, v: 35, lane: 4 });
+    r.step({ ...coast, boost: true });
+    assert.equal(p.boostLeft, 0);
+    assert.equal(p.charge, 1);
+    Object.assign(rival, { s: p.s + 0.85, v: 0, lane: -4, boostLeft: 1 });
+    r.step({ ...coast, boost: true });
+    assert.equal(rival.boostLeft, 0);
+    assert.ok(p.boostLeft > 0);
+    r.step(coast);
+    assert.equal(r.order[0], p);
+    assert.equal(p.boostLeft, 0);
   }
 });

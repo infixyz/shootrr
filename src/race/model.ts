@@ -276,10 +276,9 @@ export class Race {
     }
     const { track, length } = this.course;
     // Snapshot cumulative distance before any racer moves in this tick.
-    const leaderDistance = this.cars.reduce(
-      (lead, car) => Math.max(lead, car.s),
-      -Infinity,
-    );
+    const leader = this.order[0];
+    const leaderDistance = leader.s;
+    leader.boostLeft = 0;
     const slot = this.raceTicks % this.leaderHistory.length;
     const leaderThreeSecondsAgo =
       this.raceTicks > this.leaderHistory.length
@@ -336,6 +335,7 @@ export class Race {
         c.v >= 0 &&
         !limp &&
         !cmd.brake &&
+        c !== leader &&
         cmd.boost &&
         c.charge >= 1 &&
         c.boostLeft === 0
@@ -504,6 +504,8 @@ export class Race {
     }
     for (let i = 0; i < 20; i++)
       for (let j = i + 1; j < 20; j++) this.contact(this.cars[i], this.cars[j]);
+    // Resolve overtakes and contact before exposing the new standings.
+    this.order[0].boostLeft = 0;
     this.done = this.cars.every((c) => c.finish > 0);
   }
   private fall(c: Car) {
