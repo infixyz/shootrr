@@ -40,9 +40,17 @@ const clamp = (v: number, min: number, max: number) =>
 function steeringRange(speed: number) {
   return 0.49 / (1 + Math.abs(speed) / 62);
 }
-function cornerDrift(curvature: number, speed: number) {
-  const demand = curvature * speed * speed;
-  return -0.48 * Math.tanh(demand / 130);
+// Lateral demand rises with speed squared. Driving the rear wheels takes
+// some grip away from cornering, especially during a boost.
+function cornerLoad(k: number, v: number, lane: number) {
+  return (Math.abs(k) * v * v) / Math.max(0.7, 1 - k * lane) / 62;
+}
+function cornerGrip(load: number, power: number) {
+  const excess = Math.max(0, load * (1 + 0.24 * power) - 0.78);
+  return 1 / (1 + 0.85 * excess * excess);
+}
+function cornerDrift(k: number, load: number, grip: number) {
+  return -Math.sign(k) * (0.14 * Math.tanh(load) + 0.8 * (1 - grip));
 }
 function damageFromImpact(car: Car, closingSpeed: number) {
   car.damage = Math.min(
@@ -109,8 +117,9 @@ export class Race {
   ai(c: Car): Drive {
     const here = track(c.s),
       ahead = track(c.s + Math.max(14, c.v * 0.85));
-    const bend = Math.abs(ahead.k) > Math.abs(here.k) ? ahead.k : here.k;
-    const line = clamp(bend * 110, -3, 3) + Math.sin(c.s * 0.016 + c.id) * 1.1;
+    // Open the entry, then aim for the inside once the turn develops.
+    const apex = track(c.s + 8).k;
+    const line = clamp(apex * 245 - ahead.k * 95, -5.5, 5.5);
     const nearby = [];
     let trafficLimit = Infinity;
     for (const rival of this.cars) {
@@ -132,10 +141,13 @@ export class Race {
     }
     // Compare reachable lines against projected wheel clearance, including cars
     // alongside and faster traffic behind. Prefer holding the lane in a pack.
+    const inPack = nearby.some((other) => Math.abs(other.gap) < 18);
     let target = line,
       lowestCost = Infinity;
     for (const lane of [line, c.lane, -5.8, -2.9, 0, 2.9, 5.8]) {
-      let cost = Math.abs(lane - line) * 0.16 + Math.abs(lane - c.lane) * 0.32;
+      let cost =
+        Math.abs(lane - line) * 0.42 +
+        Math.abs(lane - c.lane) * (inPack ? 0.6 : 0.12);
       for (const other of nearby) {
         for (const t of [0.3, 0.75, 1.3]) {
           const gap = Math.abs(other.gap - other.closing * t);
@@ -144,7 +156,7 @@ export class Race {
           const side = Math.abs(
             ownLane - other.lane - other.lateralSpeed * Math.min(t, 0.5),
           );
-          cost += (Math.max(0, 3.4 - side) * Math.max(0, 14 - gap)) / (1 + t);
+          cost += (Math.max(0, 3.9 - side) * Math.max(0, 14 - gap)) / (1 + t);
         }
       }
       if (cost < lowestCost) {
@@ -154,27 +166,38 @@ export class Race {
     }
     // Brake for the tightest upcoming radius at the last safe braking distance.
     let limit = Math.min(81, trafficLimit);
-    for (const distance of [0, 9, 20, 35, 55, 80]) {
-      const k = Math.abs(track(c.s + distance).k);
+    for (const distance of [0, 6, 13, 22, 34, 50, 70, 96]) {
+      const k = track(c.s + distance).k;
       limit = Math.min(
         limit,
-        Math.sqrt(42 / Math.max(0.001, k) + 2 * 29 * distance),
+        Math.sqrt(
+          (60 * Math.max(0.7, 1 - target * k)) / Math.max(0.001, Math.abs(k)) +
+            2 * 32 * distance,
+        ),
       );
     }
+    const gas = c.v < limit + 0.4;
+    const boost = c.v > 8 && limit > c.v + 7 && trafficLimit > c.v + 18;
+    const load = cornerLoad(here.k, c.v, c.lane);
+    const grip = cornerGrip(
+      load,
+      c.boostLeft > 0 || (boost && c.charge >= 1) ? 1.5 : Number(gas),
+    );
     const desiredAngle = clamp(
       (target - c.lane) / Math.max(7, c.v * 0.36),
       -0.4,
       0.4,
     );
     return {
-      gas: c.v < limit + 0.8,
+      gas,
       brake: c.v > limit + 1.4,
       steer: clamp(
-        (desiredAngle - cornerDrift(here.k, c.v)) / steeringRange(c.v),
+        (desiredAngle - cornerDrift(here.k, load, grip)) /
+          (steeringRange(c.v) * grip),
         -1,
         1,
       ),
-      boost: c.v > 18 && limit > c.v + 9 && trafficLimit > c.v + 18,
+      boost,
     };
   }
 
@@ -219,14 +242,19 @@ export class Race {
       const boosting = c.boostLeft > 0;
       if (boosting) c.boostLeft = Math.max(0, c.boostLeft - dt);
       else c.charge = Math.min(1, c.charge + dt / recharge);
+      const load = cornerLoad(p.k, c.v, c.lane);
+      const power = cmd.brake ? 0 : boosting ? 1.5 : Number(cmd.gas);
+      const grip = cornerGrip(load, power);
+      const traction = 1 / (1 + 0.23 * load * load);
       const condition = limp ? 0.25 : 1 - c.damage * 0.0007;
       const speedLimit = (boosting ? 81 : normalTopSpeed) * condition;
       if (c.pitOrigin === null) {
         const reverse = c === this.player && cmd.brake && !cmd.gas && c.v <= 0;
         const drive = reverse
           ? -6 * condition
-          : (cmd.gas ? 17 * condition : 0) +
-            (boosting && !cmd.brake ? 15 : 0) -
+          : ((cmd.gas ? 17 * condition : 0) +
+              (boosting && !cmd.brake ? 15 : 0)) *
+              traction -
             (cmd.brake && c.v > 0 ? 33 : 0);
         const grade = drive !== 0 || c.v !== 0 ? 4 * p.slope : 0;
         const powered = c.v + (drive - grade) * dt;
@@ -261,7 +289,8 @@ export class Race {
       } else {
         const response = 7.5;
         c.steering += (cmd.steer - c.steering) * (1 - Math.exp(-response * dt));
-        const desired = c.steering * steeringRange(c.v) + cornerDrift(p.k, c.v);
+        const desired =
+          c.steering * steeringRange(c.v) * grip + cornerDrift(p.k, load, grip);
         c.angle +=
           (desired - c.angle) * (1 - Math.exp(-(c.skid > 0 ? 2 : 8) * dt));
         c.lane += Math.sin(c.angle) * c.v * dt;
@@ -278,7 +307,12 @@ export class Race {
           c.impact = 0.32;
         }
         if (Math.abs(c.lane) > halfWidth - 0.7)
-          c.v = Math.sign(c.v) * Math.max(0, Math.abs(c.v) - 4 * dt);
+          c.v =
+            Math.sign(c.v) *
+            Math.max(
+              0,
+              Math.abs(c.v) - (4 + 22 * Math.min(1, Math.abs(c.angle))) * dt,
+            );
         c.s += (Math.cos(c.angle) * c.v * dt) / Math.max(0.7, 1 - c.lane * p.k);
         const line = Math.ceil((last - pit.entry) / length) * length;
         if (c.pitRequested && c.s >= line + pit.entry) {

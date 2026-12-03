@@ -176,3 +176,20 @@ test("a bot approaching a slow player brakes and passes on the clear side", () =
     assert.ok(command.steer * side < 0);
   }
 });
+test("powered corners reduce acceleration and pushing beyond grip takes the car wider", () => {
+  let bend = 0;
+  for (let s = 0; s < length; s += 1)
+    if (Math.abs(track(s).k) > Math.abs(track(bend).k)) bend = s;
+  const run = (s: number, v: number, gas: boolean, ticks: number) => {
+    const r = new Race();
+    r.lights = 0;
+    Object.assign(r.player, { s, v, lane: 0 });
+    for (let i = 0; i < ticks; i++) r.step({ ...coast, gas });
+    return r.player;
+  };
+  const corner = run(bend, 22, true, 1);
+  assert.ok(corner.v > 22 && corner.v < run(40, 22, true, 1).v);
+  const powered = run(bend, 48, true, 15),
+    lifted = run(bend, 48, false, 15);
+  assert.ok(Math.abs(powered.lane) > Math.abs(lifted.lane) + 0.1);
+});

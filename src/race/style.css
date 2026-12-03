@@ -106,6 +106,7 @@ a:focus-visible {
 .timing,
 .course,
 .telemetry,
+.speedometer,
 .racekeys {
   position: absolute;
   background: #182722e3;
@@ -118,13 +119,19 @@ a:focus-visible {
   border-left: 4px solid #fb916b;
 }
 .timing strong,
-.telemetry strong {
+.speedometer strong {
   display: block;
   font: 800 42px/0.98 "Barlow Condensed";
 }
-.course {
+.speedometer {
   right: 22px;
   top: 20px;
+  text-align: right;
+  border-right: 4px solid #fb916b;
+}
+.course {
+  right: 22px;
+  top: 104px;
   text-align: center;
 }
 .telemetry {
@@ -132,9 +139,12 @@ a:focus-visible {
   right: 22px;
   min-width: 176px;
 }
-.telemetry strong {
+.speedometer strong {
   display: inline;
-  font-size: 50px;
+  font:
+    bold 40px/1 "Space Mono",
+    monospace;
+  font-variant-numeric: tabular-nums;
 }
 .charge {
   background: #536359;
