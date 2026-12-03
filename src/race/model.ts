@@ -27,7 +27,6 @@ export type Car = {
   serviced: boolean;
   skid: number;
   finish: number;
-  disqualified: boolean;
   nextLine: number;
   prevS: number;
   prevLane: number;
@@ -50,6 +49,13 @@ function damageFromImpact(car: Car, closingSpeed: number) {
     100,
     car.damage + Math.max(0, closingSpeed - 1.5) ** 1.4 * 0.39,
   );
+}
+const normalTopSpeed = 65;
+function limitWreckSpeed(car: Car) {
+  if (car.damage >= 100) {
+    car.v = Math.min(car.v, normalTopSpeed * 0.25);
+    car.boostLeft = 0;
+  }
 }
 export class Race {
   cars: Car[] = [];
@@ -81,7 +87,6 @@ export class Race {
         serviced: false,
         skid: 0,
         finish: 0,
-        disqualified: false,
         nextLine: 0,
         prevS: -3 - i * 3.65,
         prevLane: i % 2 ? 2.8 : -2.8,
@@ -96,33 +101,59 @@ export class Race {
   }
   get order() {
     return [...this.cars].sort((a, b) =>
-      a.disqualified !== b.disqualified
-        ? Number(a.disqualified) - Number(b.disqualified)
-        : a.finish || b.finish
-          ? (a.finish || Infinity) - (b.finish || Infinity)
-          : b.s - a.s,
+      a.finish || b.finish
+        ? (a.finish || Infinity) - (b.finish || Infinity)
+        : b.s - a.s,
     );
   }
   ai(c: Car): Drive {
     const here = track(c.s),
       ahead = track(c.s + Math.max(14, c.v * 0.85));
     const bend = Math.abs(ahead.k) > Math.abs(here.k) ? ahead.k : here.k;
-    let target = clamp(bend * 110, -3, 3) + Math.sin(c.s * 0.016 + c.id) * 1.1;
-    let brakeForCar = false;
+    const line = clamp(bend * 110, -3, 3) + Math.sin(c.s * 0.016 + c.id) * 1.1;
+    const nearby = [];
+    let trafficLimit = Infinity;
     for (const rival of this.cars) {
-      if (rival === c || rival.finish || rival.disqualified) continue;
-      const gap = (((rival.s - c.s) % length) + length) % length;
-      if (gap < 14 && Math.abs(c.lane - rival.lane) < 3) {
-        target =
-          rival.lane +
-          (rival.lane > 1 ? -1 : rival.lane < -1 ? 1 : c.id % 2 ? 1 : -1) * 3.2;
-        brakeForCar = gap < 6 && c.v > rival.v + 3;
-        break;
+      if (rival === c || rival.finish) continue;
+      const gap =
+        ((((rival.s - c.s + length / 2) % length) + length) % length) -
+        length / 2;
+      if (gap < -28 || gap > 95) continue;
+      const closing = c.v - rival.v;
+      const lateralSpeed = rival.v * Math.sin(rival.angle);
+      nearby.push({ gap, closing, lane: rival.lane, lateralSpeed });
+      if (gap > 0 && Math.abs(c.lane - rival.lane) < 2.9) {
+        const room = Math.max(0, gap - 5.5 - Math.max(0, c.v) * 0.12);
+        trafficLimit = Math.min(
+          trafficLimit,
+          Math.max(0, rival.v) + Math.sqrt(36 * room),
+        );
       }
     }
-    target = clamp(target, -5.4, 5.4);
+    // Compare reachable lines against projected wheel clearance, including cars
+    // alongside and faster traffic behind. Prefer holding the lane in a pack.
+    let target = line,
+      lowestCost = Infinity;
+    for (const lane of [line, c.lane, -5.8, -2.9, 0, 2.9, 5.8]) {
+      let cost = Math.abs(lane - line) * 0.16 + Math.abs(lane - c.lane) * 0.32;
+      for (const other of nearby) {
+        for (const t of [0.3, 0.75, 1.3]) {
+          const gap = Math.abs(other.gap - other.closing * t);
+          if (gap > 14) continue;
+          const ownLane = c.lane + (lane - c.lane) * Math.min(1, t / 0.65);
+          const side = Math.abs(
+            ownLane - other.lane - other.lateralSpeed * Math.min(t, 0.5),
+          );
+          cost += (Math.max(0, 3.4 - side) * Math.max(0, 14 - gap)) / (1 + t);
+        }
+      }
+      if (cost < lowestCost) {
+        lowestCost = cost;
+        target = lane;
+      }
+    }
     // Brake for the tightest upcoming radius at the last safe braking distance.
-    let limit = 81;
+    let limit = Math.min(81, trafficLimit);
     for (const distance of [0, 9, 20, 35, 55, 80]) {
       const k = Math.abs(track(c.s + distance).k);
       limit = Math.min(
@@ -136,14 +167,14 @@ export class Race {
       0.4,
     );
     return {
-      gas: !brakeForCar && c.v < limit + 0.8,
-      brake: c.v > limit + 1.4 || brakeForCar,
+      gas: c.v < limit + 0.8,
+      brake: c.v > limit + 1.4,
       steer: clamp(
         (desiredAngle - cornerDrift(here.k, c.v)) / steeringRange(c.v),
         -1,
         1,
       ),
-      boost: c.v > 18 && limit > c.v + 9 && !brakeForCar,
+      boost: c.v > 18 && limit > c.v + 9 && trafficLimit > c.v + 18,
     };
   }
 
@@ -158,8 +189,9 @@ export class Race {
       c.prevS = c.s;
       c.prevLane = c.lane;
       c.prevAngle = c.angle;
-      if (c.finish || c.disqualified) continue;
-      if (this.retireIfWrecked(c)) continue;
+      if (c.finish) continue;
+      const limp = c.damage >= 100;
+      if (limp) c.boostLeft = 0;
       if (c !== this.player && c.damage >= 48) c.pitRequested = true;
       if (c.pitOrigin !== null && c.serviceLeft > 0) {
         const used = Math.min(dt, c.serviceLeft);
@@ -175,6 +207,7 @@ export class Race {
       if (
         c.pitOrigin === null &&
         c.v >= 0 &&
+        !limp &&
         !cmd.brake &&
         cmd.boost &&
         c.charge >= 1 &&
@@ -186,8 +219,8 @@ export class Race {
       const boosting = c.boostLeft > 0;
       if (boosting) c.boostLeft = Math.max(0, c.boostLeft - dt);
       else c.charge = Math.min(1, c.charge + dt / recharge);
-      const condition = 1 - c.damage * 0.0007;
-      const speedLimit = (boosting ? 81 : 65) * condition;
+      const condition = limp ? 0.25 : 1 - c.damage * 0.0007;
+      const speedLimit = (boosting ? 81 : normalTopSpeed) * condition;
       if (c.pitOrigin === null) {
         const reverse = c === this.player && cmd.brake && !cmd.gas && c.v <= 0;
         const drive = reverse
@@ -203,14 +236,14 @@ export class Race {
         c.v = clamp(
           signed,
           reverse || c.v < 0 ? -8 : 0,
-          Math.max(speedLimit, c.v - 8 * dt),
+          limp ? speedLimit : Math.max(speedLimit, c.v - 8 * dt),
         );
       }
       const last = c.s;
       if (c.pitOrigin !== null) {
         // Assisted transit through the marked lane, with a stop in the service box.
 
-        c.v += clamp(pit.speed - c.v, -38 * dt, 14 * dt);
+        c.v += clamp(Math.min(pit.speed, speedLimit) - c.v, -38 * dt, 14 * dt);
         c.s += c.v * dt;
         if (!c.serviced && c.s >= c.pitOrigin + pit.box) {
           c.s = c.pitOrigin + pit.box;
@@ -237,7 +270,7 @@ export class Race {
           const normalSpeed = Math.abs(c.v * Math.sin(c.angle));
           if (c.impact <= 0) {
             damageFromImpact(c, normalSpeed);
-            if (this.retireIfWrecked(c)) continue;
+            limitWreckSpeed(c);
             if (normalSpeed > 10) c.skid = 0.85;
             c.v *= 1 - Math.min(0.48, Math.abs(c.angle) * 0.8);
           }
@@ -270,25 +303,10 @@ export class Race {
     }
     for (let i = 0; i < 20; i++)
       for (let j = i + 1; j < 20; j++) this.contact(this.cars[i], this.cars[j]);
-    this.done = this.player.finish > 0 || this.player.disqualified;
-  }
-  private retireIfWrecked(c: Car) {
-    if (c.damage < 100) return false;
-    c.disqualified = true;
-    c.v = c.boostLeft = c.serviceLeft = 0;
-    c.pitRequested = false;
-    c.pitOrigin = null;
-    return true;
+    this.done = this.player.finish > 0;
   }
   contact(a: Car, b: Car) {
-    if (
-      a.disqualified ||
-      b.disqualified ||
-      a.finish ||
-      b.finish ||
-      a.pitOrigin !== null ||
-      b.pitOrigin !== null
-    )
+    if (a.finish || b.finish || a.pitOrigin !== null || b.pitOrigin !== null)
       return;
     const ds =
         ((((b.s - a.s + length / 2) % length) + length) % length) - length / 2,
@@ -338,8 +356,8 @@ export class Race {
         b.v *= 0.95;
       }
     }
-    this.retireIfWrecked(a);
-    this.retireIfWrecked(b);
+    limitWreckSpeed(a);
+    limitWreckSpeed(b);
     a.impact = b.impact = 0.25;
   }
 }

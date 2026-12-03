@@ -424,7 +424,6 @@ export function draw(r: Race, preview = false, alpha = 1, elapsed = 0) {
     const lane = T.MathUtils.lerp(car.prevLane, car.lane, alpha);
     const p = track(s, lane);
     root.position.set(p.x, p.y + 0.03, p.z);
-    if (car.disqualified && car !== r.player) root.position.y -= 100;
     root.rotation.order = "YXZ";
     root.rotation.set(
       -Math.atan(p.slope),

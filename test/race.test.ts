@@ -70,7 +70,7 @@ test("a full AI-driven player race reaches a stable three-lap result", () => {
   );
 });
 test("a requested pit visit stops in the marked box, repairs and rejoins", () => {
-  for (const damage of [15, 85]) {
+  for (const damage of [15, 85, 100]) {
     const race = new Race(2);
     race.lights = 0;
     Object.assign(race.player, {
@@ -128,7 +128,7 @@ test("holding brake stops and reverses, then throttle drives forward again", () 
   for (let i = 0; i < 90; i++) race.step({ ...coast, gas: true });
   assert.ok(race.player.v > 0);
 });
-test("fatal impacts retire players and bots before a requested pit stop", () => {
+test("fully damaged players and bots stay in the race under a 25% speed cap", () => {
   for (const player of [true, false]) {
     const race = new Race();
     const car = player ? race.player : race.cars[2];
@@ -144,11 +144,9 @@ test("fatal impacts retire players and bots before a requested pit stop", () => 
     race.lights = 0;
     race.step(coast);
     assert.equal(car.damage, 100);
-    assert.equal(car.disqualified, true);
-    assert.equal(car.v, 0);
-    assert.equal(car.pitRequested, false);
-    assert.equal(race.order.at(-1), car);
-    assert.equal(race.done, player);
+    assert.ok(car.v > 0 && car.v <= 65 / 4);
+    assert.equal(car.pitRequested, true);
+    assert.equal(race.done, false);
   }
 });
 test("players and bots incur the same mild acceleration penalty from damage", () => {
@@ -163,5 +161,18 @@ test("players and bots incur the same mild acceleration penalty from damage", ()
     };
     const ratio = gain(90) / gain(0);
     assert.ok(ratio > 0.9 && ratio < 0.97);
+  }
+});
+test("a bot approaching a slow player brakes and passes on the clear side", () => {
+  const race = new Race();
+  const bot = race.cars[0],
+    neighbor = race.cars[1];
+  Object.assign(bot, { s: 90, lane: 0, v: 45 });
+  Object.assign(race.player, { s: 112, lane: 0, v: 16 });
+  for (const side of [-1, 1]) {
+    Object.assign(neighbor, { s: 91, lane: side * 3, v: 45 });
+    const command = race.ai(bot);
+    assert.ok(command.brake && !command.boost);
+    assert.ok(command.steer * side < 0);
   }
 });

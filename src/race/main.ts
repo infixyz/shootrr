@@ -171,11 +171,13 @@ function frame(now: number) {
       (c.v < -0.05 ? "R " : "") + Math.round(Math.abs(c.v) * 3.6);
     $("timer").textContent = clock(race.time);
     $("energy").textContent =
-      c.boostLeft > 0
-        ? "BOOST ACTIVE"
-        : c.charge >= 1
-          ? "BOOST READY · SHIFT"
-          : "CHARGING " + Math.floor(c.charge * 100) + "%";
+      c.damage >= 100
+        ? "LIMP MODE · 25% SPEED"
+        : c.boostLeft > 0
+          ? "BOOST ACTIVE"
+          : c.charge >= 1
+            ? "BOOST READY · SHIFT"
+            : "CHARGING " + Math.floor(c.charge * 100) + "%";
     $("meter").style.width =
       100 * (c.boostLeft > 0 ? c.boostLeft / 2.4 : c.charge) + "%";
     $("signal").textContent =
@@ -213,7 +215,6 @@ function frame(now: number) {
     map.lineWidth = 3;
     map.stroke(path);
     for (const a of [...race.cars.filter((a) => a !== c), c]) {
-      if (a.disqualified) continue;
       const [x, y] = coords(a.s);
       map.beginPath();
       map.arc(x, y, a === c ? 4 : 2, 0, Math.PI * 2);
@@ -223,15 +224,13 @@ function frame(now: number) {
     if (race.done) {
       void audio?.suspend();
       sheet(
-        c.disqualified ? "Disqualified" : "Chequered flag",
-        c.disqualified
-          ? "100% damage · Race ended at " + clock(race.time)
-          : "Finished P" +
-              pos +
-              " of 20\nRace time " +
-              clock(c.finish) +
-              " · Best lap " +
-              clock(c.best),
+        "Chequered flag",
+        "Finished P" +
+          pos +
+          " of 20\nRace time " +
+          clock(c.finish) +
+          " · Best lap " +
+          clock(c.best),
         [
           ["restart", "Race again"],
           ["exit", "Arcade"],
