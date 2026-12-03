@@ -41,7 +41,7 @@ const standingRows = race.cars.map((_, index) => {
   const row = ($("standings-rows") as HTMLTableSectionElement).insertRow();
   row.insertCell().textContent = String(index + 1);
   const name = row.insertCell();
-  return {row, name, racerId: -1};
+  return { row, name, racerId: -1 };
 });
 const path = new Path2D();
 function coords(s: number) {
@@ -207,7 +207,8 @@ function frame(now: number) {
       const entry = standingRows[index];
       if (entry.racerId === racer.id) return;
       entry.racerId = racer.id;
-      entry.name.textContent = "Grid " + (racer.id + 1) + (racer === c ? " · You" : "");
+      entry.name.textContent =
+        "Grid " + (racer.id + 1) + (racer === c ? " · You" : "");
       entry.row.classList.toggle("own-racer", racer === c);
     });
     $("place").textContent = pos + " / 20";
@@ -224,13 +225,13 @@ function frame(now: number) {
         ? "LIMP MODE · 25% SPEED"
         : c.boostLeft > 0
           ? bike
-            ? "WHEELIE BOOST"
-            : "BOOST ACTIVE"
+            ? "WHEELIE BOOST · " + c.boostLeft.toFixed(1) + "s"
+            : "BOOST · " + c.boostLeft.toFixed(1) + "s"
           : c.charge >= 1
             ? "BOOST READY · SHIFT"
             : "CHARGING " + Math.floor(c.charge * 100) + "%";
     $("meter").style.width =
-      100 * (c.boostLeft > 0 ? c.boostLeft / 2.4 : c.charge) + "%";
+      100 * (c.boostLeft > 0 ? c.boostLeft / c.boostDuration : c.charge) + "%";
     $("signal").textContent =
       race.lights > 0
         ? String(Math.ceil(race.lights))

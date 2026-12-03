@@ -17,6 +17,7 @@ export type Car = {
   v: number;
   charge: number;
   boostLeft: number;
+  boostDuration: number;
   impact: number;
   damage: number;
   steering: number;
@@ -98,6 +99,10 @@ export class Race {
   laps: number;
   bike: boolean;
   course: typeof quarry;
+  // A ring of leader positions, sampled on the same clock as movement.
+  private leaderHistory = new Float64Array(Math.round(3 / dt));
+  private raceTicks = 0;
+  private catchUpLine = -Infinity;
   private random: () => number;
   constructor(lapCount = laps, bike = false, random = Math.random) {
     this.random = random;
@@ -115,6 +120,7 @@ export class Race {
         v: 0,
         charge: 1,
         boostLeft: 0,
+        boostDuration: boostTime,
         impact: 0,
         damage: 0,
         steering: 0,
@@ -223,7 +229,10 @@ export class Race {
     const gas = c.v < limit + 0.4;
     const clearStraight =
       !rider ||
-      [0.6, 1.3, 2.2].every(
+      (c.s < this.catchUpLine
+        ? [0.6, 1.3, 2.2, 2.9, 3.6]
+        : [0.6, 1.3, 2.2]
+      ).every(
         (t) =>
           Math.abs(track(c.s + t * (c.v + 12)).k) * (c.v + 12) ** 2 <
           rider.cornerForce * 0.76,
@@ -266,6 +275,19 @@ export class Race {
       return;
     }
     const { track, length } = this.course;
+    // Snapshot cumulative distance before any racer moves in this tick.
+    const leaderDistance = this.cars.reduce(
+      (lead, car) => Math.max(lead, car.s),
+      -Infinity,
+    );
+    const slot = this.raceTicks % this.leaderHistory.length;
+    const leaderThreeSecondsAgo =
+      this.raceTicks > this.leaderHistory.length
+        ? this.leaderHistory[slot]
+        : -Infinity;
+    this.catchUpLine = Math.min(leaderDistance, leaderThreeSecondsAgo);
+    this.leaderHistory[slot] = leaderDistance;
+    this.raceTicks++;
     this.time += dt;
     for (const c of this.cars) {
       c.prevS = c.s;
@@ -318,7 +340,9 @@ export class Race {
         c.charge >= 1 &&
         c.boostLeft === 0
       ) {
-        c.boostLeft = boostTime;
+        const trailing = c.s < this.catchUpLine;
+        c.boostDuration = trailing ? boostTime * 1.5 : boostTime;
+        c.boostLeft = c.boostDuration;
         c.charge = 0;
       }
       const boosting = c.boostLeft > 0;

@@ -325,3 +325,26 @@ test("bike field avoids repeated pileups in the same 50 metre sector", () => {
   assert.ok(r.done);
   assert.ok(Math.max(0, ...falls.values()) < 10);
 });
+test("catch-up boost requires more than three seconds of race progress behind the leader", () => {
+  for (const bike of [false, true]) {
+    for (const offset of [-0.01, 0, 0.01]) {
+      const r = new Race(2, bike);
+      r.lights = 0;
+      for (let tick = 0; tick <= 180; tick++) {
+        r.cars[0].s = 100 + tick;
+        r.step(coast);
+      }
+      // At tick 181 the leader was at 101 metres exactly three seconds ago.
+      r.player.s = 101 + offset;
+      r.step({ ...coast, boost: true });
+      assert.equal(
+        r.player.boostDuration,
+        offset < 0 ? boostTime * 1.5 : boostTime,
+      );
+      const duration = r.player.boostDuration;
+      r.player.s = 400;
+      r.step(coast);
+      assert.equal(r.player.boostDuration, duration);
+    }
+  }
+});
