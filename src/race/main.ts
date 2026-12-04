@@ -41,7 +41,7 @@ const standingRows = race.cars.map((_, index) => {
   const row = ($("standings-rows") as HTMLTableSectionElement).insertRow();
   row.insertCell().textContent = String(index + 1);
   const name = row.insertCell();
-  return { row, name, racerId: -1 };
+  return { row, name, gap: row.insertCell(), racerId: -1 };
 });
 const path = new Path2D();
 function coords(s: number) {
@@ -205,6 +205,13 @@ function frame(now: number) {
       pos = order.indexOf(c) + 1;
     order.forEach((racer, index) => {
       const entry = standingRows[index];
+      const leader = order[0];
+      const lapsDown = Math.floor((leader.s - racer.s) / length);
+      const seconds = race.gapToLeader(racer, leader);
+      const gap = index === 0 ? "Leader"
+        : lapsDown > 0 && !racer.finish ? "+" + lapsDown + (lapsDown === 1 ? " lap" : " laps")
+        : seconds === undefined ? "—" : "+" + seconds.toFixed(3);
+      if (entry.gap.textContent !== gap) entry.gap.textContent = gap;
       if (entry.racerId === racer.id) return;
       entry.racerId = racer.id;
       entry.name.textContent =

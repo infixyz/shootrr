@@ -429,3 +429,21 @@ test("Beacon Coast eastern bend allows clean cornering and time to brake on over
     assert.equal(p.fallTicks, 0);
   }
 });
+
+test("timing tower uses the latest shared crossing and exact finish times", () => {
+  for (const bike of [false, true]) {
+    const r = new Race(1, bike);
+    r.lights = 0;
+    const leader = r.cars[0], racer = r.player;
+    Object.assign(leader, { s: -0.1, lane: -4, v: 45 });
+    Object.assign(racer, { s: -10, lane: 4, v: 40 });
+    r.step(coast);
+    assert.equal(r.gapToLeader(racer, leader), undefined);
+    for (let i = 0; i < 30; i++) r.step(coast);
+    const gap = r.gapToLeader(racer, leader);
+    assert.ok(gap !== undefined && gap > 0.23 && gap < 0.27);
+    leader.finish = 70;
+    racer.finish = 71.5;
+    assert.equal(r.gapToLeader(racer, leader), 1.5);
+  }
+});

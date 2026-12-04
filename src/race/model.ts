@@ -109,7 +109,9 @@ const riders = Array.from({ length: 20 }, (_, id) => {
     boostSpeed: 14 + 31 * trait(3, 4),
   };
 });
+const timingInterval = 25; // metres along cumulative race distance
 export class Race {
+  private splits: number[][] = [];
   cars: Car[] = [];
   time = 0;
   lights = 3;
@@ -126,6 +128,7 @@ export class Race {
     this.laps = Number.isFinite(lapCount)
       ? clamp(Math.round(lapCount), 1, 99)
       : laps;
+    this.splits = Array.from({ length: 20 }, () => []);
     for (let i = 0; i < 20; i++)
       this.cars.push({
         id: i,
@@ -159,6 +162,14 @@ export class Race {
         lapStart: 0,
         best: Infinity,
       });
+  }
+  gapToLeader(racer: Car, leader: Car): number | undefined {
+    if (racer.finish && leader.finish) return racer.finish - leader.finish;
+    const times = this.splits[racer.id];
+    const leadingTimes = this.splits[leader.id];
+    const split = Math.min(times.length, leadingTimes.length) - 1;
+    if (split < 0) return undefined;
+    return Math.max(0, times[split] - leadingTimes[split]);
   }
   get player() {
     return this.cars[11];
@@ -508,6 +519,13 @@ export class Race {
         c.lapStart = this.time;
       }
       const finishLine = this.laps * length;
+      const times = this.splits[c.id];
+      for (let mark = times.length * timingInterval;
+        mark <= Math.min(c.s, finishLine) && c.s > last;
+        mark += timingInterval) {
+        const fraction = clamp((mark - last) / (c.s - last), 0, 1);
+        times.push(this.time - (1 - fraction) * dt);
+      }
       if (c.s >= finishLine) {
         const fraction = clamp(
           (finishLine - last) / Math.max(0.000001, c.s - last),
