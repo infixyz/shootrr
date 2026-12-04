@@ -101,6 +101,7 @@ a:focus-visible {
   outline-offset: 3px;
 }
 #dash {
+  --mirror-height: clamp(40px, 6vw, 76px);
   pointer-events: none;
 }
 .timing,
@@ -114,7 +115,7 @@ a:focus-visible {
   border-radius: 3px;
 }
 .timing {
-  top: 20px;
+  top: calc(24px + var(--mirror-height));
   left: 22px;
   border-left: 4px solid #fb916b;
 }
@@ -125,13 +126,13 @@ a:focus-visible {
 }
 .speedometer {
   right: 22px;
-  top: 20px;
+  top: calc(24px + var(--mirror-height));
   text-align: right;
   border-right: 4px solid #fb916b;
 }
 .course {
   right: 22px;
-  top: 104px;
+  top: calc(108px + var(--mirror-height));
   text-align: center;
 }
 .telemetry {
@@ -328,7 +329,7 @@ dialog button {
 
 .standings {
   position: absolute;
-  top: 124px;
+  top: calc(128px + var(--mirror-height));
   bottom: 68px;
   left: 22px;
   width: 222px;
@@ -336,7 +337,7 @@ dialog button {
   pointer-events: auto;
   scrollbar-width: thin;
   height: fit-content;
-  max-height: calc(100% - 192px);
+  max-height: calc(100% - 196px - var(--mirror-height));
   border-radius: 3px;
   background: #182722e6;
 }
@@ -347,3 +348,14 @@ dialog button {
 .standings tr.own-racer td { background: #74452f; color: #ffecd5; font-weight: 800; }
 
 .standings td:last-child, .standings th:last-child { text-align: right; white-space: nowrap; }
+
+.mirror {
+  position: absolute;
+  top: 14px;
+  width: clamp(120px, 19vw, 240px);
+  height: var(--mirror-height);
+  outline: 3px solid #273631;
+  box-shadow: 0 2px 7px 3px #12211b80;
+}
+.mirror.left { left: 22px; }
+.mirror.right { right: 22px; }

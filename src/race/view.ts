@@ -498,6 +498,51 @@ const boom = new T.Vector3(),
   targetBoom = new T.Vector3();
 const aim = new T.Vector3(),
   targetAim = new T.Vector3();
+// Render the rear cameras at mirror resolution, then reflect each texture horizontally.
+const rearCamera = new T.PerspectiveCamera(33, 3, 0.2, 930);
+const mirrorScene = new T.Scene();
+const mirrorMaterial = new T.MeshBasicMaterial({ toneMapped: false });
+const screenCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+mirrorScene.add(new T.Mesh(new T.PlaneGeometry(2, 2), mirrorMaterial));
+const mirrors = Array.from(document.querySelectorAll<HTMLElement>(".mirror"), (frame, i) => {
+  const buffer = new T.WebGLRenderTarget(320, 100);
+  buffer.texture.repeat.x = -1;
+  buffer.texture.offset.x = 1;
+  return { frame, buffer, side: i === 0 ? -1 : 1, bounds: frame.getBoundingClientRect() };
+});
+let mirrorRace: Race | undefined;
+let mirrorTime = -Infinity;
+addEventListener("resize", () => { mirrorRace = undefined; });
+function drawMirrors(r: Race, p: ReturnType<typeof track>, heading: number) {
+  const refresh = mirrorRace !== r || r.time - mirrorTime >= 1 / 24;
+  const fx = Math.sin(heading), fz = Math.cos(heading);
+  for (const mirror of mirrors) {
+    if (mirrorRace !== r) mirror.bounds = mirror.frame.getBoundingClientRect();
+    const { width, height, left, bottom } = mirror.bounds;
+    if (!width || !height) continue;
+    if (refresh) {
+      const side = mirror.side;
+      rearCamera.position.set(p.x - 2.6 * fx - side * fz, p.y + 1.5, p.z - 2.6 * fz + side * fx);
+      rearCamera.lookAt(rearCamera.position.x - 18 * fx - side * 5 * fz,
+        rearCamera.position.y - 1 - 18 * p.slope,
+        rearCamera.position.z - 18 * fz + side * 5 * fx);
+      rearCamera.aspect = width / height;
+      rearCamera.updateProjectionMatrix();
+      renderer.setRenderTarget(mirror.buffer);
+      renderer.render(scene, rearCamera);
+      renderer.setRenderTarget(null);
+    }
+    mirrorMaterial.map = mirror.buffer.texture;
+    renderer.setViewport(left, innerHeight - bottom, width, height);
+    renderer.setScissor(left, innerHeight - bottom, width, height);
+    renderer.setScissorTest(true);
+    renderer.render(mirrorScene, screenCamera);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, innerWidth, innerHeight);
+  }
+  if (refresh) mirrorTime = r.time;
+  mirrorRace = r;
+}
 let cameraRace: Race | undefined;
 export function draw(r: Race, preview = false, alpha = 1, elapsed = 0) {
   let flames = 0;
@@ -580,4 +625,5 @@ export function draw(r: Race, preview = false, alpha = 1, elapsed = 0) {
   camera.updateProjectionMatrix();
   if (bike) sky.position.copy(camera.position);
   renderer.render(scene, camera);
+  if (!preview) drawMirrors(r, p, Math.atan2(p.tx, p.tz) - T.MathUtils.lerp(c.prevAngle, c.angle, alpha));
 }
