@@ -351,7 +351,7 @@ test("boost drain scales live as racers close their distance gap across laps", (
         const before = c.charge;
         r.step({ ...coast, boost: true });
         const extra = Math.max(0, gap - 180);
-        const expected = boostTime * (1 + 0.5 * extra / (180 + extra));
+        const expected = boostTime * (1 + 2.5 * extra / (180 + extra));
         assert.ok(Math.abs(c.boostDuration - expected) < 1e-10);
         assert.ok(Math.abs(before - c.charge - dt / expected) < 1e-10);
       }

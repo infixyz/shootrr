@@ -168,7 +168,12 @@ export class Race {
         : b.s - a.s,
     );
   }
-  ai(c: Car): Drive {
+  private catchUp(c: Car, leaderDistance: number) {
+    if (c.damage >= 100 || c.pitOrigin !== null) return 0;
+    const extra = Math.max(0, leaderDistance - c.s - 180);
+    return extra / (180 + extra);
+  }
+  ai(c: Car, pace = this.catchUp(c, this.order[0].s)): Drive {
     const { track, length } = this.course;
     const rider = this.bike ? riders[c.id] : undefined;
     const here = track(c.s),
@@ -228,7 +233,7 @@ export class Race {
       }
     }
     // Brake for the tightest upcoming radius at the last safe braking distance.
-    let limit = Math.min(rider ? 93 : 81, trafficLimit);
+    let limit = Math.min((rider ? 93 : 81) * (1 + 0.35 * pace), trafficLimit);
     for (const distance of [0, 6, 13, 22, 34, 50, 70, 96]) {
       const k = track(c.s + distance).k;
       limit = Math.min(
@@ -326,7 +331,8 @@ export class Race {
         c.serviceLeft -= used;
         continue;
       }
-      const cmd = c === this.player ? input : this.ai(c),
+      const pace = this.catchUp(c, leaderDistance);
+      const cmd = c === this.player ? input : this.ai(c, pace),
         p = track(c.s);
       c.skid = Math.max(0, c.skid - dt);
       c.impact = Math.max(0, c.impact - dt);
@@ -339,9 +345,7 @@ export class Race {
       const held = permitted && cmd.boost;
       const boosting = held && c.charge > 0;
       if (boosting) {
-        // At 60 m/s, 180 metres is the previous three-second grace distance.
-        const extraMetres = Math.max(0, leaderDistance - c.s - 180);
-        c.boostDuration = boostTime * (1 + 0.5 * extraMetres / (180 + extraMetres));
+        c.boostDuration = boostTime * (1 + 2.5 * pace);
         c.charge = Math.max(0, c.charge - dt / c.boostDuration);
       } else if (!held) {
         c.charge = Math.min(1, c.charge + dt / recharge);
@@ -395,7 +399,7 @@ export class Race {
       const condition = powerCondition(c);
       const speedLimit =
         (this.bike ? (boosting ? 93 : 78) : boosting ? 81 : normalTopSpeed) *
-        condition;
+        condition * (1 + 0.35 * pace);
       if (c.pitOrigin === null) {
         const reverse =
           !this.bike && c === this.player && cmd.brake && !cmd.gas && c.v <= 0;
@@ -404,7 +408,7 @@ export class Race {
           : ((cmd.gas ? (this.bike ? 22 : 17) : 0) +
               (boosting && !cmd.brake ? 15 : 0)) *
               condition *
-              traction -
+              traction * (1 + 0.8 * pace) -
             (cmd.brake && c.v > 0 ? 33 : 0);
         const grade = drive !== 0 || c.v !== 0 ? 4 * p.slope : 0;
         const powered = c.v + (drive - grade) * dt;
