@@ -40,8 +40,8 @@ test("partial boost drains only while held, recharges on release and resumes", (
       const c = bot ? r.cars[1] : r.player;
       let held = true;
       r.ai = () => ({ ...coast, boost: held });
-      r.cars[0].s = 300;
-      c.s = 100;
+      c.s = (bike ? r.course.length : 0) + 100;
+      r.cars[0].s = c.s + 200;
       c.charge = 0.4;
       r.step({ ...coast, boost: held });
       assert.ok(c.charge < 0.4 && c.boostLeft > 0);
@@ -254,12 +254,12 @@ test("bike contact unseats both riders for 180 unpaused ticks and allows a safe 
   assert.notEqual(p.lane, rival.lane);
 });
 test("bike boost lifts the front wheel, increases speed and ends on a barrier hit", () => {
-  const r = new Race(1, true),
-    normal = new Race(1, true);
+  const r = new Race(2, true),
+    normal = new Race(2, true);
   for (const race of [r, normal]) {
     race.lights = 0;
-    race.cars[0].s = 400;
-    Object.assign(race.player, { s: 200, lane: 0, v: 48 });
+    race.cars[0].s = race.course.length + 400;
+    Object.assign(race.player, { s: race.course.length + 200, lane: 0, v: 48 });
   }
   for (let i = 0; i < 24; i++) {
     r.step({ ...coast, gas: true, boost: true });
@@ -366,8 +366,8 @@ test("players and bots carry boost into P1, hold their charge there and resume r
         r.lights = 0;
         const c = bot ? r.cars[1] : r.player,
           rival = r.cars[0];
-        Object.assign(c, { s: 100, v: 40, lane: 3, charge: 0.05 });
-        Object.assign(rival, { s: 100.3, v: 0, lane: -3 });
+        Object.assign(c, { s: r.course.length + 100, v: 40, lane: 3, charge: 0.05 });
+        Object.assign(rival, { s: c.s + 0.3, v: 0, lane: -3 });
         let held = true;
         r.ai = () => ({ ...coast, boost: held });
         const tick = () => r.step({ ...coast, boost: held });
@@ -451,5 +451,27 @@ test("timing tower uses the latest shared crossing and exact finish times", () =
     leader.finish = 70;
     racer.finish = 71.5;
     assert.equal(r.gapToLeader(racer, leader), 1.5);
+  }
+});
+
+test("each bike unlocks boost and catch-up power at its own first half-lap", () => {
+  for (const bot of [false, true]) {
+    function drive(offset: number, gap: number, boost: boolean) {
+      const r = new Race(2, true);
+      const c = bot ? r.cars[1] : r.player;
+      r.lights = 0;
+      c.s = r.course.length / 2 + offset;
+      c.v = 25;
+      r.cars[0].s = c.s + gap;
+      const input = { ...coast, gas: true, boost };
+      r.ai = () => input;
+      r.step(input);
+      return c;
+    }
+    const locked = drive(-0.01, 500, true);
+    assert.equal(locked.charge, 1);
+    assert.equal(locked.v, drive(-0.01, 50, false).v);
+    assert.ok(drive(0, 500, false).v > drive(0, 50, false).v);
+    assert.ok(drive(0, 500, true).boostDuration > boostTime);
   }
 });

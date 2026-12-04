@@ -189,8 +189,11 @@ export class Race {
         : b.s - a.s,
     );
   }
+  boostUnlocked(c: Car) {
+    return !this.bike || c.s >= this.course.length / 2;
+  }
   private catchUp(c: Car, leaderDistance: number) {
-    if (c.damage >= 100 || c.pitOrigin !== null) return 0;
+    if (!this.boostUnlocked(c) || c.damage >= 100 || c.pitOrigin !== null) return 0;
     const extra = Math.max(0, leaderDistance - c.s - 180);
     return extra / (180 + extra);
   }
@@ -275,6 +278,7 @@ export class Race {
           rider.cornerForce * 0.76,
       );
     const boost =
+      this.boostUnlocked(c) &&
       c.charge > (c.boostLeft > 0 ? 0 : 0.12) &&
       c.v > (rider?.boostSpeed ?? 8) &&
       limit > c.v + 7 &&
@@ -358,6 +362,7 @@ export class Race {
       c.skid = Math.max(0, c.skid - dt);
       c.impact = Math.max(0, c.impact - dt);
       const permitted =
+        this.boostUnlocked(c) &&
         (c !== leader || c.boostLeft > 0) &&
         c.pitOrigin === null &&
         !limp &&

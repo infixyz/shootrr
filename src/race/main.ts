@@ -228,7 +228,7 @@ function frame(now: number) {
       (c.v < -0.05 ? "R " : "") + Math.round(Math.abs(c.v) * 3.6);
     $("timer").textContent = clock(c.finish || race.time);
     $("energy").textContent =
-      c.damage >= 100
+      !race.boostUnlocked(c) ? "BOOST UNLOCKS HALFWAY · LAP 1" : c.damage >= 100
         ? "LIMP MODE · 25% SPEED"
         : pos === 1 && c.boostLeft === 0
           ? "P1 · BOOST LOCKED · " + Math.floor(c.charge * 100) + "%"
