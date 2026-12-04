@@ -20,7 +20,7 @@ The race tests exercise the starting grid, lights, pause, boost recharge, car co
 
 ## RACRR · Beacon Coast GP
 
-Select **Bike race** in the RACRR paddock to race 19 riders around the 4.15 km Beacon Coast circuit. Each rival has a consistent preferred line, braking point, passing clearance and wheelie-boost timing. W accelerates, S brakes, and A/D roll the bike into a lean. Arrow keys also work. Brake before turn-in and tuck behind a rival on a straight to benefit from its slipstream. Shift or Space activates a rechargeable wheelie boost with reduced steering authority. Bike-to-bike or barrier contact throws the rider off. After three seconds of race time, the rider remounts at the crash distance in a clear lane where available, with brief collision protection. Pause freezes recovery.
+Select **Bike race** in the RACRR paddock to race 19 riders around the 4.15 km Beacon Coast circuit. Riding styles are shuffled across grid numbers for each new race. During the race each rival has a consistent preferred line, braking point, passing clearance and wheelie-boost timing. W accelerates, S brakes, and A/D roll the bike into a lean. Arrow keys also work. Brake before turn-in and tuck behind a rival on a straight to benefit from its slipstream. Shift or Space activates a rechargeable wheelie boost with reduced steering authority. Bike-to-bike or barrier contact throws the rider off. After three seconds of race time, the rider remounts at the crash distance in a clear lane where available, with brief collision protection. Pause freezes recovery.
 
 ## SHOOTR controls
 

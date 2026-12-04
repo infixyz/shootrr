@@ -95,7 +95,7 @@ function limitWreckSpeed(car: Car) {
     car.boostLeft = 0;
   }
 }
-// Permute the grid slots independently so a late braker can still prefer a
+// Vary the traits independently so a late braker can still prefer a
 // wide line or leave extra passing room. Profiles stay stable across laps.
 const riders = Array.from({ length: 20 }, (_, id) => {
   const trait = (stride: number, offset: number) =>
@@ -120,10 +120,18 @@ export class Race {
   laps: number;
   bike: boolean;
   course: typeof quarry;
+  private readonly riderProfiles = [...riders];
   private random: () => number;
   constructor(lapCount = laps, bike = false, random = Math.random) {
     this.random = random;
     this.bike = bike;
+    if (bike) {
+      // Deal riding styles without replacement each race, independently of grid position.
+      for (let i = this.riderProfiles.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [this.riderProfiles[i], this.riderProfiles[j]] = [this.riderProfiles[j], this.riderProfiles[i]];
+      }
+    }
     this.course = bike ? headland : quarry;
     this.laps = Number.isFinite(lapCount)
       ? clamp(Math.round(lapCount), 1, 99)
@@ -188,7 +196,7 @@ export class Race {
   }
   ai(c: Car, pace = this.catchUp(c, this.order[0].s)): Drive {
     const { track, length } = this.course;
-    const rider = this.bike ? riders[c.id] : undefined;
+    const rider = this.bike ? this.riderProfiles[c.id] : undefined;
     const here = track(c.s),
       ahead = track(c.s + Math.max(14, c.v * 0.85));
     // Open the entry, then aim for the inside once the turn develops.
