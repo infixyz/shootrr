@@ -368,7 +368,7 @@ export class Race {
       if (boosting) {
         c.boostDuration = boostTime * (1 + 2.5 * pace);
         c.charge = Math.max(0, c.charge - dt / c.boostDuration);
-      } else if (!held) {
+      } else if (!held && c !== leader) {
         c.charge = Math.min(1, c.charge + dt / recharge);
       }
       c.boostLeft = boosting ? c.charge * c.boostDuration : 0;

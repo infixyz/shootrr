@@ -358,7 +358,7 @@ test("boost drain scales live as racers close their distance gap across laps", (
       }
     }
 });
-test("players and bots carry boost into P1, refill there and can restart only after losing the lead", () => {
+test("players and bots carry boost into P1, hold their charge there and resume recharging after losing the lead", () => {
   for (const bike of [true, false])
     for (const bot of [true, false])
       for (const release of [true, false]) {
@@ -386,13 +386,19 @@ test("players and bots carry boost into P1, refill there and can restart only af
         assert.equal(c.boostLeft, 0);
         const left = c.charge;
         held = true;
-        tick();
-        assert.ok(c.charge > left && c.boostLeft === 0);
         for (let i = 0; i < 12; i++) {
           tick();
           assert.equal(c.boostLeft, 0);
+          assert.equal(c.charge, left);
         }
+        held = false;
+        tick();
+        assert.equal(c.charge, left);
         rival.s = c.s + 20;
+        tick();
+        assert.equal(c.charge, left + dt / recharge);
+        for (let i = 0; i < 10; i++) tick();
+        held = true;
         tick();
         assert.ok(c.boostLeft > 0);
       }
