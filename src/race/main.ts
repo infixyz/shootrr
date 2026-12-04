@@ -128,8 +128,8 @@ document.addEventListener("click", (e) => {
       sheet(
         "Controls",
         bike
-          ? "W / ↑   Accelerate\nS / ↓   Brake before turn-in\nA D / ← →   Lean and steer\nShift or Space   Wheelie boost\nCollision   Remount in 3 seconds\nEsc   Pause"
-          : "W / ↑   Accelerate\nS / ↓   Brake / reverse\nA D / ← →   Steer\nShift or Space   Boost when charged\nP   Request or cancel a pit stop on the next approach\nEsc   Pause",
+          ? "W / ↑   Accelerate\nS / ↓   Brake before turn-in\nA D / ← →   Lean and steer\nShift or Space   Hold for wheelie boost\nCollision   Remount in 3 seconds\nEsc   Pause"
+          : "W / ↑   Accelerate\nS / ↓   Brake / reverse\nA D / ← →   Steer\nShift or Space   Hold to boost; release to recharge\nP   Request or cancel a pit stop on the next approach\nEsc   Pause",
         [["back", "Back"]],
       );
       break;
@@ -223,20 +223,16 @@ function frame(now: number) {
     $("energy").textContent =
       c.damage >= 100
         ? "LIMP MODE · 25% SPEED"
-        : pos === 1
-          ? "BOOST LOCKED · P1"
+        : pos === 1 && c.boostLeft === 0
+          ? "P1 · BOOST LOCKED · " + Math.floor(c.charge * 100) + "%"
           : c.boostLeft > 0
             ? bike
               ? "WHEELIE BOOST · " + c.boostLeft.toFixed(1) + "s"
               : "BOOST · " + c.boostLeft.toFixed(1) + "s"
             : c.charge >= 1
               ? "BOOST READY · SHIFT"
-              : "CHARGING " + Math.floor(c.charge * 100) + "%";
-    $("meter").style.width =
-      pos === 1
-        ? "0%"
-        : 100 * (c.boostLeft > 0 ? c.boostLeft / c.boostDuration : c.charge) +
-          "%";
+              : "BOOST " + Math.floor(c.charge * 100) + "% · HOLD SHIFT";
+    $("meter").style.width = 100 * c.charge + "%";
     $("signal").textContent =
       race.lights > 0
         ? String(Math.ceil(race.lights))

@@ -118,9 +118,22 @@ export class Race {
   bike: boolean;
   course: typeof quarry;
   // A ring of leader positions, sampled on the same clock as movement.
-  private leaderHistory = new Float64Array(Math.round(3 / dt));
+  private leaderHistory = new Float64Array(Math.round(9 / dt) + 1);
   private raceTicks = 0;
-  private catchUpLine = -Infinity;
+  private durationAt(distance: number) {
+    const history = this.leaderHistory;
+    const now = this.raceTicks - 1;
+    // Find when the leader first reached this distance in the last nine seconds.
+    let lo = Math.max(0, now - history.length + 1),
+      hi = now;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (history[mid % history.length] < distance) lo = mid + 1;
+      else hi = mid;
+    }
+    const gap = (now - lo) * dt;
+    return boostTime * (1 + 0.5 * clamp((gap - 3) / 6, 0, 1));
+  }
   private random: () => number;
   constructor(lapCount = laps, bike = false, random = Math.random) {
     this.random = random;
@@ -247,24 +260,19 @@ export class Race {
     const gas = c.v < limit + 0.4;
     const clearStraight =
       !rider ||
-      (c.s < this.catchUpLine
-        ? [0.6, 1.3, 2.2, 2.9, 3.6]
-        : [0.6, 1.3, 2.2]
-      ).every(
+      [0.6, 1.3, 2.2].every(
         (t) =>
           Math.abs(track(c.s + t * (c.v + 12)).k) * (c.v + 12) ** 2 <
           rider.cornerForce * 0.76,
       );
     const boost =
+      c.charge > (c.boostLeft > 0 ? 0 : 0.12) &&
       c.v > (rider?.boostSpeed ?? 8) &&
       limit > c.v + 7 &&
       trafficLimit > c.v + 18 &&
       clearStraight;
     const load = cornerLoad(here.k, c.v, c.lane);
-    const grip = cornerGrip(
-      load,
-      c.boostLeft > 0 || (boost && c.charge >= 1) ? 1.5 : Number(gas),
-    );
+    const grip = cornerGrip(load, boost ? 1.5 : Number(gas));
     // Account for roll-in distance: at racing speed the bike is still
     // travelling sideways while a new steering command takes effect.
     const projectedLane = c.lane + (rider ? Math.sin(c.angle) * c.v * 0.25 : 0);
@@ -296,14 +304,11 @@ export class Race {
     // Snapshot cumulative distance before any racer moves in this tick.
     const leader = this.order[0];
     const leaderDistance = leader.s;
-    this.lockLeaderBoost(leader);
     const slot = this.raceTicks % this.leaderHistory.length;
-    const leaderThreeSecondsAgo =
-      this.raceTicks > this.leaderHistory.length
-        ? this.leaderHistory[slot]
-        : -Infinity;
-    this.catchUpLine = Math.min(leaderDistance, leaderThreeSecondsAgo);
-    this.leaderHistory[slot] = leaderDistance;
+    const previous = this.raceTicks
+      ? this.leaderHistory[(this.raceTicks - 1) % this.leaderHistory.length]
+      : -Infinity;
+    this.leaderHistory[slot] = Math.max(previous, leaderDistance);
     this.raceTicks++;
     this.time += dt;
     for (const c of this.cars) {
@@ -348,24 +353,21 @@ export class Race {
         p = track(c.s);
       c.skid = Math.max(0, c.skid - dt);
       c.impact = Math.max(0, c.impact - dt);
-      if (
+      const permitted =
+        (c !== leader || c.boostLeft > 0) &&
         c.pitOrigin === null &&
-        c.v >= 0 &&
         !limp &&
         !cmd.brake &&
-        c !== leader &&
-        cmd.boost &&
-        c.charge >= 1 &&
-        c.boostLeft === 0
-      ) {
-        const trailing = c.s < this.catchUpLine;
-        c.boostDuration = trailing ? boostTime * 1.5 : boostTime;
-        c.boostLeft = c.boostDuration;
-        c.charge = 0;
+        c.v >= 0;
+      const held = permitted && cmd.boost;
+      const boosting = held && c.charge > 0;
+      if (boosting) {
+        c.boostDuration = this.durationAt(c.s);
+        c.charge = Math.max(0, c.charge - dt / c.boostDuration);
+      } else if (!held) {
+        c.charge = Math.min(1, c.charge + dt / recharge);
       }
-      const boosting = c.boostLeft > 0;
-      if (boosting) c.boostLeft = Math.max(0, c.boostLeft - dt);
-      else if (c !== leader) c.charge = Math.min(1, c.charge + dt / recharge);
+      c.boostLeft = boosting ? c.charge * c.boostDuration : 0;
       if (this.bike) {
         c.wheelie += ((boosting ? 1 : 0) - c.wheelie) * (1 - Math.exp(-8 * dt));
         const leanTarget = clamp(
@@ -526,14 +528,7 @@ export class Race {
     }
     for (let i = 0; i < 20; i++)
       for (let j = i + 1; j < 20; j++) this.contact(this.cars[i], this.cars[j]);
-    // Resolve overtakes and contact before exposing the new standings.
-    this.lockLeaderBoost(this.order[0]);
     this.done = this.cars.every((c) => c.finish > 0);
-  }
-  private lockLeaderBoost(c: Car) {
-    c.boostLeft = 0;
-    c.wheelie = 0;
-    c.v = Math.min(c.v, (this.bike ? 78 : normalTopSpeed) * powerCondition(c));
   }
   private fall(c: Car) {
     if (c.protectedTicks) return;

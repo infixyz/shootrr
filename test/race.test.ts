@@ -32,22 +32,31 @@ test("all 20 racers start on the same boost, countdown and pause stop movement",
   r.step({ ...coast, gas: true });
   assert.equal(r.time, 0);
 });
-test("boost runs one burst and cannot activate while recharging", () => {
-  const r = new Race();
-  r.lights = 0;
-  const c = r.player;
-  c.s = 100;
-  r.cars[0].s = 300;
-  r.step({ ...coast, gas: true, boost: true });
-  assert.ok(c.boostLeft > 2 && c.charge === 0);
-  for (let i = 0; i < Math.ceil(boostTime / dt) + 2; i++) r.step(coast);
-  assert.equal(c.boostLeft, 0);
-  r.step({ ...coast, boost: true });
-  assert.ok(c.charge < 1 && c.boostLeft === 0);
-  for (let i = 0; i < Math.ceil(recharge / dt); i++) r.step(coast);
-  assert.equal(c.charge, 1);
-  r.step({ ...coast, boost: true });
-  assert.ok(c.boostLeft > 2);
+test("partial boost drains only while held, recharges on release and resumes", () => {
+  for (const bike of [false, true])
+    for (const bot of [false, true]) {
+      const r = new Race(2, bike);
+      r.lights = 0;
+      const c = bot ? r.cars[1] : r.player;
+      let held = true;
+      r.ai = () => ({ ...coast, boost: held });
+      r.cars[0].s = 300;
+      c.s = 100;
+      c.charge = 0.4;
+      r.step({ ...coast, boost: held });
+      assert.ok(c.charge < 0.4 && c.boostLeft > 0);
+      const left = c.charge;
+      held = false;
+      r.step(coast);
+      assert.equal(c.boostLeft, 0);
+      assert.equal(c.charge, left + dt / recharge);
+      held = true;
+      r.step({ ...coast, boost: true });
+      assert.ok(c.boostLeft > 0 && c.charge < 0.4);
+      c.charge = 0;
+      r.step({ ...coast, boost: true });
+      assert.equal(c.charge, 0);
+    }
 });
 test("wheel contact separates cars, high-speed rear impacts and barrier crashes scrub speed", () => {
   const r = new Race(),
@@ -328,74 +337,68 @@ test("bike field avoids repeated pileups in the same 50 metre sector", () => {
   assert.ok(r.done);
   assert.ok(Math.max(0, ...falls.values()) < 10);
 });
-test("catch-up boost requires more than three seconds of race progress behind the leader", () => {
-  for (const bike of [false, true]) {
-    for (const offset of [-0.01, 0, 0.01]) {
-      const r = new Race(2, bike);
+test("boost drain scales live as racers close their time gap", () => {
+  for (const bike of [false, true])
+    for (const bot of [false, true]) {
+      const r = new Race(5, bike);
       r.lights = 0;
-      for (let tick = 0; tick <= 180; tick++) {
+      const c = bot ? r.cars[1] : r.player;
+      r.ai = () => ({ ...coast, boost: true });
+      for (let tick = 0; tick < 600; tick++) {
         r.cars[0].s = 100 + tick;
         r.step(coast);
       }
-      // At tick 181 the leader was at 101 metres exactly three seconds ago.
-      r.player.s = 101 + offset;
-      r.step({ ...coast, boost: true });
-      assert.equal(
-        r.player.boostDuration,
-        offset < 0 ? boostTime * 1.5 : boostTime,
-      );
-      const duration = r.player.boostDuration;
-      r.player.s = 400;
-      r.step(coast);
-      assert.equal(r.player.boostDuration, duration);
-    }
-  }
-});
-
-test("P1 cannot boost, and taking P1 ends an active burst", () => {
-  for (const bike of [false, true]) {
-    const r = new Race(2, bike);
-    r.lights = 0;
-    const p = r.player,
-      rival = r.cars[0];
-    Object.assign(p, { s: 100, v: 35, lane: 4 });
-    r.step({ ...coast, boost: true });
-    assert.equal(p.boostLeft, 0);
-    assert.equal(p.charge, 1);
-    Object.assign(rival, { s: p.s + 0.85, v: 0, lane: -4, boostLeft: 1 });
-    r.step({ ...coast, boost: true });
-    assert.equal(rival.boostLeft, 0);
-    assert.ok(p.boostLeft > 0);
-    r.step(coast);
-    assert.equal(r.order[0], p);
-    assert.equal(p.boostLeft, 0);
-  }
-});
-
-test("new leader immediately sheds boosted speed and wheelie, including while boost is held", () => {
-  for (const bike of [true, false])
-    for (const bot of [true, false]) {
-      const race = new Race(2, bike);
-      race.lights = 0;
-      const racer = bot ? race.cars[1] : race.player;
-      Object.assign(racer, {
-        s: 100,
-        lane: 2,
-        v: bike ? 90 : 80,
-        boostLeft: 1.5,
-        wheelie: bike ? 1 : 0,
-        charge: 0.5,
-      });
-      Object.assign(race.cars[0], { s: 100.25, lane: -2, v: 12 });
-      for (let i = 0; i < 30; i++) {
-        race.step({ ...coast, gas: true, boost: true });
-        assert.equal(race.order[0], racer);
-        assert.equal(racer.boostLeft, 0);
-        assert.equal(racer.wheelie, 0);
-        assert.ok(racer.v <= (bike ? 78 : 65));
-        assert.equal(racer.charge, 0.5);
+      c.charge = 1;
+      for (const [i, gap] of [10, 6, 3, 1].entries()) {
+        r.cars[0].s = 700 + i;
+        c.s = 700 + i - gap * 60;
+        const before = c.charge;
+        r.step({ ...coast, boost: true });
+        const expected =
+          boostTime * (1 + 0.5 * Math.max(0, Math.min(1, (gap - 3) / 6)));
+        assert.ok(Math.abs(c.boostDuration - expected) < 1e-10);
+        assert.ok(Math.abs(before - c.charge - dt / expected) < 1e-10);
       }
     }
+});
+test("players and bots carry boost into P1, refill there and can restart only after losing the lead", () => {
+  for (const bike of [true, false])
+    for (const bot of [true, false])
+      for (const release of [true, false]) {
+        const r = new Race(2, bike);
+        r.lights = 0;
+        const c = bot ? r.cars[1] : r.player,
+          rival = r.cars[0];
+        Object.assign(c, { s: 100, v: 40, lane: 3, charge: 0.05 });
+        Object.assign(rival, { s: 100.3, v: 0, lane: -3 });
+        let held = true;
+        r.ai = () => ({ ...coast, boost: held });
+        const tick = () => r.step({ ...coast, boost: held });
+        tick();
+        assert.equal(r.order[0], c);
+        assert.ok(c.boostLeft > 0);
+        const atPass = c.charge;
+        tick();
+        assert.ok(c.charge < atPass && c.boostLeft > 0);
+        if (release) {
+          held = false;
+          tick();
+        } else {
+          while (c.boostLeft > 0) tick();
+        }
+        assert.equal(c.boostLeft, 0);
+        const left = c.charge;
+        held = true;
+        tick();
+        assert.ok(c.charge > left && c.boostLeft === 0);
+        for (let i = 0; i < 12; i++) {
+          tick();
+          assert.equal(c.boostLeft, 0);
+        }
+        rival.s = c.s + 20;
+        tick();
+        assert.ok(c.boostLeft > 0);
+      }
 });
 
 test("leaning either way on the Beacon Coast straight leaves room to release and recover", () => {
