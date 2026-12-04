@@ -357,5 +357,5 @@ dialog button {
   outline: 3px solid #273631;
   box-shadow: 0 2px 7px 3px #12211b80;
 }
-.mirror.left { left: 22px; }
-.mirror.right { right: 22px; }
+.mirror.left { left: clamp(24px, 7vw, 140px); }
+.mirror.right { right: clamp(24px, 7vw, 140px); }
