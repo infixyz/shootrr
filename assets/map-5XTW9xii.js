@@ -1,0 +1,1 @@
+import{t,b as o,c as i,d as e,e as n,h as c,i as r}from"./shootr-Bmc5V72_.js";const s=typeof location<"u"&&new URLSearchParams(location.search).get("map")==="gate",l=s?e:n,d=s?o:i,f=s?c:r,m=l.filter(a=>a.solid),b={...t,limit:s?83:t.limit};export{l as b,f as d,d as f,s as g,m as s,b as t};
