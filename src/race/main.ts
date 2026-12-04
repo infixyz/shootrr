@@ -245,7 +245,7 @@ function frame(now: number) {
         : "LEAN " + Math.round((Math.abs(c.lean) * 180) / Math.PI) + "°"
       : "DAMAGE " + c.damage.toFixed(1) + "%";
     $("pit-status").textContent = bike
-      ? ""
+      ? (c.gripWarningTime > 0 ? "LOW GRIP · BRAKE" : "")
       : c.serviceLeft > 0
         ? "REPAIR · " + c.serviceLeft.toFixed(1) + "s"
         : c.pitOrigin !== null

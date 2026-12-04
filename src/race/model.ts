@@ -34,6 +34,7 @@ export type Car = {
   serviceLeft: number;
   serviced: boolean;
   fallTicks: number;
+  gripWarningTime: number;
   protectedTicks: number;
   lean: number;
   wheelie: number;
@@ -144,6 +145,7 @@ export class Race {
         serviceLeft: 0,
         serviced: false,
         fallTicks: 0,
+        gripWarningTime: 0,
         protectedTicks: 0,
         lean: 0,
         wheelie: 0,
@@ -377,7 +379,13 @@ export class Race {
         });
       const load = cornerLoad(p.k, c.v, c.lane);
       if (c.pitOrigin === null && !c.protectedTicks && !c.skid && c.v > 0) {
-        const chance = cornerCrashChance(load, boosting);
+        if (this.bike) {
+          const overloaded = load > (boosting ? 1.05 : 1.28) && !cmd.brake;
+          c.gripWarningTime = overloaded ? c.gripWarningTime + dt : 0;
+        }
+        const chance = !this.bike || c.gripWarningTime >= 0.75
+          ? cornerCrashChance(load, boosting)
+          : 0;
         if (chance > 0 && this.random() < chance) {
           if (this.bike) {
             this.fall(c);
@@ -516,6 +524,7 @@ export class Race {
   private fall(c: Car) {
     if (c.protectedTicks) return;
     c.fallTicks = 180;
+    c.gripWarningTime = 0;
     c.v = c.wheelie = c.boostLeft = 0;
     c.impact = 0.3;
   }

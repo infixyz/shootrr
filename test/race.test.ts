@@ -307,6 +307,7 @@ test("corner risk rises with overspeed and boost, and a risky bend can go either
       r.lights = 0;
       r.cars[0].s = bend + 30;
       Object.assign(r.player, { s: bend, v: 78, lane: 0 });
+      if (bike) r.player.gripWarningTime = 0.75;
       r.step({ ...coast, gas: true, boost: true });
       assert.equal((bike ? r.player.fallTicks : r.player.skid) > 0, roll === 0);
     }
@@ -408,5 +409,23 @@ test("leaning either way on the Beacon Coast straight leaves room to release and
       assert.equal(p.fallTicks, 0);
     }
     assert.ok(p.lane * side > 4 && Math.abs(p.lane) < 8.4);
+  }
+});
+
+test("Beacon Coast eastern bend allows clean cornering and time to brake on overload", () => {
+  // Force the lowest random roll so any eligible corner fall actually occurs.
+  for (const speed of [60, 85]) {
+    const r = new RaceModel(12, true, () => 0);
+    r.lights = 0;
+    const p = r.player;
+    Object.assign(p, { s: 9 * r.course.length + 2125, v: speed, lane: 0 });
+    for (let i = 0; i < 12; i++) {
+      r.step(coast);
+      assert.equal(p.fallTicks, 0);
+    }
+    assert.equal(p.gripWarningTime > 0, speed === 85);
+    r.step({ ...coast, brake: true });
+    assert.equal(p.gripWarningTime, 0);
+    assert.equal(p.fallTicks, 0);
   }
 });
