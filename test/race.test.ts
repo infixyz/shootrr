@@ -337,25 +337,21 @@ test("bike field avoids repeated pileups in the same 50 metre sector", () => {
   assert.ok(r.done);
   assert.ok(Math.max(0, ...falls.values()) < 10);
 });
-test("boost drain scales live as racers close their time gap", () => {
+test("boost drain scales live as racers close their distance gap across laps", () => {
   for (const bike of [false, true])
     for (const bot of [false, true]) {
       const r = new Race(5, bike);
       r.lights = 0;
       const c = bot ? r.cars[1] : r.player;
       r.ai = () => ({ ...coast, boost: true });
-      for (let tick = 0; tick < 600; tick++) {
-        r.cars[0].s = 100 + tick;
-        r.step(coast);
-      }
-      c.charge = 1;
-      for (const [i, gap] of [10, 6, 3, 1].entries()) {
-        r.cars[0].s = 700 + i;
-        c.s = 700 + i - gap * 60;
+      const lap = r.course.length;
+      r.cars[0].s = 2 * lap + 100;
+      for (const gap of [lap + 60, 720, 360, 180, 60, 360]) {
+        c.s = r.cars[0].s - gap;
         const before = c.charge;
         r.step({ ...coast, boost: true });
-        const expected =
-          boostTime * (1 + 0.5 * Math.max(0, Math.min(1, (gap - 3) / 6)));
+        const extra = Math.max(0, gap - 180);
+        const expected = boostTime * (1 + 0.5 * extra / (180 + extra));
         assert.ok(Math.abs(c.boostDuration - expected) < 1e-10);
         assert.ok(Math.abs(before - c.charge - dt / expected) < 1e-10);
       }

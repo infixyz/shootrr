@@ -117,23 +117,6 @@ export class Race {
   laps: number;
   bike: boolean;
   course: typeof quarry;
-  // A ring of leader positions, sampled on the same clock as movement.
-  private leaderHistory = new Float64Array(Math.round(9 / dt) + 1);
-  private raceTicks = 0;
-  private durationAt(distance: number) {
-    const history = this.leaderHistory;
-    const now = this.raceTicks - 1;
-    // Find when the leader first reached this distance in the last nine seconds.
-    let lo = Math.max(0, now - history.length + 1),
-      hi = now;
-    while (lo < hi) {
-      const mid = Math.floor((lo + hi) / 2);
-      if (history[mid % history.length] < distance) lo = mid + 1;
-      else hi = mid;
-    }
-    const gap = (now - lo) * dt;
-    return boostTime * (1 + 0.5 * clamp((gap - 3) / 6, 0, 1));
-  }
   private random: () => number;
   constructor(lapCount = laps, bike = false, random = Math.random) {
     this.random = random;
@@ -304,12 +287,6 @@ export class Race {
     // Snapshot cumulative distance before any racer moves in this tick.
     const leader = this.order[0];
     const leaderDistance = leader.s;
-    const slot = this.raceTicks % this.leaderHistory.length;
-    const previous = this.raceTicks
-      ? this.leaderHistory[(this.raceTicks - 1) % this.leaderHistory.length]
-      : -Infinity;
-    this.leaderHistory[slot] = Math.max(previous, leaderDistance);
-    this.raceTicks++;
     this.time += dt;
     for (const c of this.cars) {
       c.prevS = c.s;
@@ -362,7 +339,9 @@ export class Race {
       const held = permitted && cmd.boost;
       const boosting = held && c.charge > 0;
       if (boosting) {
-        c.boostDuration = this.durationAt(c.s);
+        // At 60 m/s, 180 metres is the previous three-second grace distance.
+        const extraMetres = Math.max(0, leaderDistance - c.s - 180);
+        c.boostDuration = boostTime * (1 + 0.5 * extraMetres / (180 + extraMetres));
         c.charge = Math.max(0, c.charge - dt / c.boostDuration);
       } else if (!held) {
         c.charge = Math.min(1, c.charge + dt / recharge);
