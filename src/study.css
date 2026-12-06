@@ -3,8 +3,5 @@
 #study-search { width: min(100%, 23rem); padding: .8rem 1rem; background: #f8f5ed; color: var(--ink); font: inherit; border: 1px solid var(--muted); border-radius: 8px; }
 #study-search:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #search-status:empty { display: none; }
-#search-results { padding: 0; list-style: none; }
-#search-results li { padding: 1rem 0; border-top: 1px solid var(--line); }
-#search-results a { font-weight: 700; }
-#search-results p { margin: .25rem 0 0; color: var(--muted); }
-.tiles[hidden] { display: none; }
+.tile[hidden] { display: none; }
+.tile h2 [lang="ne"] { display: block; margin-top: .35rem; color: var(--muted); font-size: .75em; line-height: 1.5; letter-spacing: normal; }
